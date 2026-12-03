@@ -17,7 +17,7 @@ jobs:
     # bounds a hung network gate; GitHub's default is 360
     timeout-minutes: 20
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ github.ref }}-test
       cancel-in-progress: true
     steps:
       # actions/checkout v4, pinned to its commit
@@ -71,7 +71,7 @@ jobs:
     # bounds a hung network gate; GitHub's default is 360
     timeout-minutes: 20
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ github.ref }}-hygiene
       cancel-in-progress: true
     steps:
       # actions/checkout v4, pinned to its commit
