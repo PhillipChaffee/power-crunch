@@ -1,0 +1,92 @@
+[
+  {
+    "categories": ["Action", "Adventure", "Shonen"],
+    "genres": ["Action", "Adventure"],
+    "tags": ["Super Power", "Swordplay", "Tournament"],
+    "titles": [
+      "Iron Tide",
+      "Blade of the Ninth Sun",
+      "Stormbreak Academy",
+      "Ashen Vanguard",
+      "Crimson Meridian",
+      "Thunder Relay",
+      "Wolfpath",
+      "Zenith Brawlers"
+    ]
+  },
+  {
+    "categories": ["Comedy", "Slice of Life"],
+    "genres": ["Comedy", "Slice of Life"],
+    "tags": ["School Club", "Iyashikei", "Food"],
+    "titles": [
+      "Tea Break Committee",
+      "Lazy Sunday Bakery",
+      "My Neighbor Plays Tuba",
+      "After School Aquarium",
+      "Mochi and Friends",
+      "The Quiet Laundromat",
+      "Rooftop Radio",
+      "Cat Cafe Ledger"
+    ]
+  },
+  {
+    "categories": ["Romance", "Drama", "Shojo"],
+    "genres": ["Romance", "Drama"],
+    "tags": ["Love Triangle", "Coming of Age", "Tragedy"],
+    "titles": [
+      "Letters to Hoshino",
+      "Paper Lantern Promise",
+      "Second Spring",
+      "The Violinist Next Door",
+      "Rain on Platform Three",
+      "Glass Garden",
+      "Half a Heartbeat",
+      "Winter Postcards"
+    ]
+  },
+  {
+    "categories": ["Sci-Fi", "Thriller", "Seinen"],
+    "genres": ["Sci-Fi", "Thriller"],
+    "tags": ["Cyberpunk", "Time Manipulation", "Dystopian"],
+    "titles": [
+      "Orbital Decay",
+      "Null Protocol",
+      "The Seventh Signal",
+      "Chrome Lullaby",
+      "Deep Field",
+      "Static Bloom",
+      "Parallax City",
+      "Last Uplink"
+    ]
+  },
+  {
+    "categories": ["Fantasy", "Adventure"],
+    "genres": ["Fantasy", "Adventure"],
+    "tags": ["Magic", "Isekai", "Dragons"],
+    "titles": [
+      "Moss and Ember",
+      "The Cartographer of Elsewhere",
+      "Reborn as a Lighthouse Keeper",
+      "Wyrmroot",
+      "Seven Bells of Aldermoor",
+      "Hollow Crown Road",
+      "Spellwright",
+      "Gryphon Post"
+    ]
+  },
+  {
+    "categories": ["Sports", "Music"],
+    "genres": ["Sports", "Music"],
+    "tags": ["Volleyball", "Band", "Rivalry"],
+    "titles": [
+      "Full Court Echo",
+      "Drumline Summer",
+      "Spike Theory",
+      "Encore at Dawn",
+      "Relay Hearts",
+      "Backbeat Blue",
+      "Net Rush",
+      "Final Chorus"
+    ]
+  }
+]

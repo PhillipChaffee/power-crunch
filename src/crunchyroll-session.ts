@@ -1,0 +1,210 @@
+import { TOO_MANY_REQUESTS, retryAfterMs, type ClientDeps } from "./http";
+import { MS_PER_SECOND } from "./time";
+
+const BACKOFF_FACTOR = 2;
+
+const REQUESTS = {
+  spacingMs: 300,
+  pageSize: 100,
+  retries: 4,
+  backoffMs: 2000,
+  tokenLifetimeS: 300,
+  tokenMarginMs: 30000,
+  locale: "en-US",
+  errorDetailLength: 200,
+  deviceType: "Power Crunch",
+};
+
+// Public id of the Crunchyroll web client, used only when the page does not expose its own.
+const FALLBACK_CLIENT_ID = "noaihdevm_6iyg0a8l0q";
+
+export class NotLoggedIn extends Error {}
+class Refused extends Error {}
+
+/** What the Crunchyroll client needs from the page. */
+export interface CrunchyrollDeps extends ClientDeps {
+  /** The client id that the Crunchyroll page itself signs in with. An empty value selects the public web client id. */
+  clientId: string | null | undefined;
+  deviceId: string;
+  /** Empty in the browser, where requests are relative to the page. */
+  origin?: string;
+}
+
+interface Session {
+  token: string;
+  accountId: string;
+  expiresAt: number;
+}
+
+export type Link = Required<CrunchyrollDeps> & { session: Session | undefined };
+
+export interface PageBody<Row> {
+  data?: Row[];
+  total?: number;
+  meta?: { next_page?: string };
+}
+
+type Params = Record<string, string | number>;
+
+interface PageRequest<Row> {
+  /** The progress text that is shown while the pages load. */
+  step: string;
+  maxPages: number;
+  path: string;
+  paramsFor: (page: number, start: number) => Params;
+  /** Ends the read early when a page holds a row that the cache already has. */
+  reachedKnown?: (data: Row[]) => boolean;
+  /** Treats a refused page after the first as the end of the list. */
+  keepPartial?: boolean;
+}
+
+/**
+ * Returns the session of a client that has logged in.
+ * @param link - The client state.
+ * @returns The current session.
+ * @throws {Error} When `login` has not succeeded yet.
+ */
+export function sessionOf(link: Link): Session {
+  if (!link.session) throw new Error("Call login before any read");
+  return link.session;
+}
+
+/**
+ * Trades the session cookie of the page for an access token. This is the only request that is not a GET.
+ * It reuses the session and changes no list.
+ * @param link - Receives the new session. The token is renewed 30 seconds before it expires.
+ * @throws {NotLoggedIn} When Crunchyroll grants no token.
+ */
+export async function login(link: Link): Promise<void> {
+  const response = await link.fetch(`${link.origin}/auth/v1/token`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      Authorization: `Basic ${btoa(`${link.clientId || FALLBACK_CLIENT_ID}:`)}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({
+      grant_type: "etp_rt_cookie",
+      device_id: link.deviceId,
+      device_type: REQUESTS.deviceType,
+    }).toString(),
+  });
+  const token = (response.ok ? await response.json() : {}) as {
+    access_token?: string;
+    account_id?: string;
+    expires_in?: number;
+  };
+  if (!token.access_token || !token.account_id) {
+    throw new NotLoggedIn(`token request answered ${String(response.status)}`);
+  }
+  const lifetimeMs =
+    (token.expires_in ?? REQUESTS.tokenLifetimeS) * MS_PER_SECOND;
+  link.session = {
+    token: token.access_token,
+    accountId: token.account_id,
+    expiresAt: link.now() + lifetimeMs - REQUESTS.tokenMarginMs,
+  };
+}
+
+/**
+ * Makes every content request. It always uses GET, so the client cannot change the account.
+ * @param link - The client state. An expired token is renewed first.
+ * @param path - The path below the Crunchyroll origin.
+ * @param params - Query values. The locale is added so that titles match AniList titles.
+ * @returns The JSON body of the answer.
+ * @throws {Refused} When Crunchyroll answers with an error, or still answers 429 after four waits.
+ */
+export async function get(
+  link: Link,
+  path: string,
+  params: Params,
+): Promise<unknown> {
+  if (link.now() >= sessionOf(link).expiresAt) await login(link);
+  const query = new URLSearchParams([
+    ...Object.entries(params).map(([name, value]) => [name, String(value)]),
+    ["locale", REQUESTS.locale],
+  ]);
+  const url = `${link.origin}${path}?${query.toString()}`;
+  for (let attempt = 0; ; attempt += 1) {
+    await link.sleep(REQUESTS.spacingMs);
+    const response = await link.fetch(url, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${sessionOf(link).token}` },
+    });
+    if (response.ok) return (await response.json()) as unknown;
+    if (response.status !== TOO_MANY_REQUESTS || attempt >= REQUESTS.retries) {
+      const detail = (await response.text().catch(() => "")).slice(
+        0,
+        REQUESTS.errorDetailLength,
+      );
+      throw new Refused(
+        `Crunchyroll answered ${String(response.status)} for ${path}${detail && `: ${detail}`}`,
+      );
+    }
+    await link.sleep(
+      retryAfterMs(response) || REQUESTS.backoffMs * BACKOFF_FACTOR ** attempt,
+    );
+  }
+}
+
+/**
+ * Reads a list page by page until Crunchyroll reports its end.
+ * Crunchyroll reports the end of a list in three different ways, so any one of them keeps the loop going.
+ * @param link - The client state.
+ * @param request - Where to read, how to page, and when to stop early.
+ * @returns The rows of all pages that were read.
+ */
+export async function readPages<Row>(
+  link: Link,
+  request: PageRequest<Row>,
+): Promise<Row[]> {
+  const { reachedKnown = () => false, keepPartial = false } = request;
+  const rows: Row[] = [];
+  let remaining: number | null = null;
+  for (let page = 0; page < request.maxPages; page += 1) {
+    link.progress(request.step, remaining);
+    const body = (await get(
+      link,
+      request.path,
+      request.paramsFor(page, rows.length),
+    ).catch((error: unknown) => {
+      if (keepPartial && rows.length && error instanceof Refused) {
+        return { data: [] };
+      }
+      throw error;
+    })) as PageBody<Row>;
+    const data = body.data ?? [];
+    rows.push(...data);
+    const total = body.total ?? 0;
+    const more =
+      Boolean(body.meta?.next_page) ||
+      total > rows.length ||
+      data.length >= REQUESTS.pageSize;
+    if (data.length === 0 || !more || reachedKnown(data)) break;
+    remaining =
+      total > rows.length
+        ? Math.ceil((total - rows.length) / REQUESTS.pageSize)
+        : null;
+  }
+  return rows;
+}
+
+/**
+ * Pages a list by row offset.
+ * @param extra - Query values that every page of the list carries.
+ * @returns A function that gives the query of the page that starts at a row.
+ */
+export function byOffset(
+  extra: Params,
+): (page: number, start: number) => Params {
+  return (_page, start) => ({ ...extra, n: REQUESTS.pageSize, start });
+}
+
+/**
+ * Pages a list by page number. Crunchyroll counts pages from 1.
+ * @param page - The page index, from 0.
+ * @returns The query of the page.
+ */
+export function byPage(page: number): Params {
+  return { page: page + 1, page_size: REQUESTS.pageSize };
+}

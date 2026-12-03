@@ -1,0 +1,24 @@
+import type { Cache } from "./cache";
+import { MS_PER_SECOND } from "./time";
+
+export const TOO_MANY_REQUESTS = 429;
+
+/** What a client needs from the page to send spaced, cancellable requests. */
+export interface ClientDeps {
+  fetch: (url: string, init: RequestInit) => Promise<Response>;
+  /** Rejects when the dashboard closes, which stops the run. */
+  sleep: (ms: number) => Promise<void>;
+  cache: Cache;
+  progress: (step: string, remaining: number | null) => void;
+  /** Clock in milliseconds, replaced in tests. */
+  now?: () => number;
+}
+
+/**
+ * Reads the Retry-After header of an answer.
+ * @param response - Browsers hide this header from other origins, so it can be absent on a 429 answer.
+ * @returns Milliseconds to wait, or 0 when the header is absent.
+ */
+export function retryAfterMs(response: Response): number {
+  return Number(response.headers.get("Retry-After")) * MS_PER_SECOND;
+}

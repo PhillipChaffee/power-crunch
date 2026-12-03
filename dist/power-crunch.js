@@ -1,0 +1,1238 @@
+(() => {
+'use strict';
+// ---- catalog ----
+const STAR_COUNT = 5;
+function normalizeTitle(title) {
+    return (title ?? "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "");
+}
+function indexCatalog(seriesList) {
+    const keyed = (key) => new Map(seriesList.filter((s) => key(s)).map((s) => [key(s), s]));
+    return {
+        byId: keyed((s) => s.id),
+        bySlug: keyed((s) => s.slug),
+        byTitle: keyed((s) => normalizeTitle(s.title)),
+    };
+}
+
+// ---- time ----
+const MS_PER_SECOND = 1000;
+const DAY_MS = 86_400_000;
+
+// ---- http ----
+const TOO_MANY_REQUESTS = 429;
+function retryAfterMs(response) {
+    return Number(response.headers.get("Retry-After")) * MS_PER_SECOND;
+}
+
+// ---- anilist ----
+const CACHE_DAYS = 30;
+const ANILIST_SCALE = 100;
+const SMALLEST_SPLIT = 2;
+const ANILIST = {
+    url: "https://graphql.anilist.co",
+    spacingMs: 300,
+    searchBatch: 10,
+    searchResults: 5,
+    detailBatch: 25,
+    recommendations: 20,
+    tagsKept: 12,
+    retries: 3,
+    minWaitMs: 1000,
+    maxWaitMs: 120000,
+    fallbackWaitMs: 60000,
+    ttlMs: CACHE_DAYS * DAY_MS,
+};
+const LINK_FIELDS = "id title { romaji english } externalLinks { site url }";
+const MEDIA_FIELDS = `${LINK_FIELDS} genres tags { name rank } averageScore popularity`;
+const DETAIL_QUERY = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { ${MEDIA_FIELDS}
+  recommendations(sort: RATING_DESC, perPage: ${String(ANILIST.recommendations)}) { nodes { rating mediaRecommendation { ${MEDIA_FIELDS} } } } } } }`;
+function searchQuery(count) {
+    const indexes = Array.from({ length: count }, (_, i) => String(i));
+    const variables = indexes.map((i) => `$t${i}: String`).join(", ");
+    const fields = indexes.map((i) => `s${i}: Page(perPage: ${String(ANILIST.searchResults)}) { media(search: $t${i}, type: ANIME) { ${LINK_FIELDS} } }`);
+    return `query (${variables}) { ${fields.join(" ")} }`;
+}
+class RejectedQuery extends Error {
+}
+function crunchyrollLink(externalLinks) {
+    const url = (externalLinks ?? []).find((link) => link.site === "Crunchyroll")?.url;
+    if (!url)
+        return {};
+    try {
+        const parts = new URL(url).pathname.split("/").filter(Boolean);
+        const at = parts.indexOf("series");
+        if (at < 0)
+            return { crSlug: parts.at(-1) };
+        const [crId, crSlug] = parts.slice(at + 1);
+        return { crId, crSlug };
+    }
+    catch {
+        return {};
+    }
+}
+function tagEntries(media) {
+    const ranked = [...(media.tags ?? [])]
+        .sort((a, b) => b.rank - a.rank)
+        .slice(0, ANILIST.tagsKept);
+    return [
+        ...new Map([
+            ...ranked.map((tag) => [
+                tag.name,
+                tag.rank / ANILIST_SCALE,
+            ]),
+            ...(media.genres ?? []).map((name) => [name, 1]),
+        ]),
+    ];
+}
+function trimMedia(media) {
+    return {
+        id: media.id,
+        titles: [media.title?.english, media.title?.romaji].filter((title) => Boolean(title)),
+        tags: tagEntries(media),
+        quality: media.averageScore ? media.averageScore / ANILIST_SCALE : null,
+        popularity: media.popularity ?? 0,
+        ...crunchyrollLink(media.externalLinks),
+    };
+}
+function trimDetail(media) {
+    const recs = (media.recommendations?.nodes ?? []).flatMap((node) => node.mediaRecommendation
+        ? [
+            {
+                rating: node.rating ?? 0,
+                media: trimMedia(node.mediaRecommendation),
+            },
+        ]
+        : []);
+    return { media: trimMedia(media), recs };
+}
+function sameTitle(seed, media) {
+    const wanted = normalizeTitle(seed.title);
+    return (wanted !== "" &&
+        media.titles.some((title) => normalizeTitle(title) === wanted));
+}
+const MATCH_RULES = [
+    (seed, media) => media.crId === seed.id,
+    sameTitle,
+];
+function pickMatch(seed, results) {
+    for (const rule of MATCH_RULES) {
+        const hit = results.find((media) => rule(seed, media));
+        if (hit)
+            return hit;
+    }
+    return null;
+}
+function waitMs(response, now) {
+    const retryAfter = retryAfterMs(response);
+    const untilReset = Number(response.headers.get("X-RateLimit-Reset")) * MS_PER_SECOND - now;
+    const wait = retryAfter || (untilReset > 0 ? untilReset : ANILIST.fallbackWaitMs);
+    return Math.min(ANILIST.maxWaitMs, Math.max(ANILIST.minWaitMs, wait));
+}
+async function post(deps, query, variables) {
+    const { fetch, sleep, progress, now = () => Date.now() } = deps;
+    for (let attempt = 0;; attempt += 1) {
+        await sleep(ANILIST.spacingMs);
+        const response = await fetch(ANILIST.url, {
+            method: "POST",
+            credentials: "omit",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({ query, variables }),
+        });
+        if (response.status === TOO_MANY_REQUESTS) {
+            if (attempt >= ANILIST.retries) {
+                throw new Error("AniList rate limit did not clear");
+            }
+            const wait = waitMs(response, now());
+            progress(`Waiting ${String(Math.ceil(wait / MS_PER_SECOND))} s for the AniList rate limit`, null);
+            await sleep(wait);
+            continue;
+        }
+        const body = (await response.json().catch(() => null));
+        if (!response.ok || !body?.data) {
+            throw new RejectedQuery(`AniList answered ${String(response.status)}`);
+        }
+        return body.data;
+    }
+}
+async function halving(batch, run) {
+    try {
+        return await run(batch);
+    }
+    catch (error) {
+        if (!(error instanceof RejectedQuery) || batch.length < SMALLEST_SPLIT) {
+            throw error;
+        }
+        const middle = batch.length >> 1;
+        return [
+            ...(await halving(batch.slice(0, middle), run)),
+            ...(await halving(batch.slice(middle), run)),
+        ];
+    }
+}
+async function inBatches(deps, items, batch) {
+    const results = [];
+    for (let start = 0; start < items.length; start += batch.size) {
+        deps.progress("Asking AniList about your series", Math.ceil((items.length - start) / batch.size));
+        results.push(...(await halving(items.slice(start, start + batch.size), batch.run)));
+    }
+    return results;
+}
+function createAnilist(deps) {
+    const { cache } = deps;
+    const search = async (seeds) => {
+        const variables = Object.fromEntries(seeds.map((seed, i) => [`t${String(i)}`, seed.title]));
+        const data = await post(deps, searchQuery(seeds.length), variables);
+        return seeds.map((seed, i) => ({
+            seed,
+            match: pickMatch(seed, (data[`s${String(i)}`]?.media ?? []).map(trimMedia)),
+        }));
+    };
+    const details = async (ids) => {
+        const data = await post(deps, DETAIL_QUERY, { ids });
+        return (data["Page"]?.media ?? []).map(trimDetail);
+    };
+    return {
+        async lookup(seeds) {
+            const found = new Map();
+            const missing = [];
+            for (const seed of seeds) {
+                const cached = cache.get(`anilist:${seed.id}`, ANILIST.ttlMs);
+                if (cached === undefined)
+                    missing.push(seed);
+                else
+                    found.set(seed.id, cached);
+            }
+            const searched = await inBatches(deps, missing, {
+                size: ANILIST.searchBatch,
+                run: search,
+            });
+            const ids = [
+                ...new Set(searched.flatMap(({ match }) => (match ? [match.id] : []))),
+            ];
+            const detailed = await inBatches(deps, ids, {
+                size: ANILIST.detailBatch,
+                run: details,
+            });
+            const byId = new Map(detailed.map((detail) => [detail.media.id, detail]));
+            for (const { seed, match } of searched) {
+                const value = (match && byId.get(match.id)) ?? null;
+                cache.set(`anilist:${seed.id}`, value);
+                found.set(seed.id, value);
+            }
+            return found;
+        },
+    };
+}
+
+// ---- cache ----
+const FAMILY = "powerCrunch:";
+const PREFIX = `${FAMILY}2:`;
+function createCache(storage, now = () => Date.now()) {
+    const read = (key) => {
+        try {
+            return JSON.parse(storage.getItem(PREFIX + key) ?? "null");
+        }
+        catch {
+            return null;
+        }
+    };
+    const removeKeys = (stale) => {
+        for (let i = storage.length - 1; i >= 0; i -= 1) {
+            const key = storage.key(i);
+            if (key?.startsWith(FAMILY) && stale(key))
+                storage.removeItem(key);
+        }
+    };
+    removeKeys((key) => !key.startsWith(PREFIX));
+    return {
+        get(key, maxAgeMs) {
+            const entry = read(key);
+            return entry && now() - entry.at < maxAgeMs ? entry.value : undefined;
+        },
+        writtenAt: (key) => read(key)?.at,
+        set(key, value, at = now()) {
+            try {
+                storage.setItem(PREFIX + key, JSON.stringify({ at, value }));
+            }
+            catch {
+            }
+        },
+        clear: () => {
+            removeKeys(() => true);
+        },
+    };
+}
+
+// ---- tags ----
+function sum(numbers) {
+    return numbers.reduce((total, n) => total + n, 0);
+}
+function categoryTags(series) {
+    return new Map((series?.categories ?? []).map((name) => [name, 1]));
+}
+function cosine(a, b) {
+    const norm = (v) => Math.sqrt(sum([...v.values()].map((x) => x * x)));
+    const dot = sum([...a].map(([name, value]) => value * (b.get(name) ?? 0)));
+    return dot === 0 ? 0 : dot / (norm(a) * norm(b));
+}
+
+// ---- candidates ----
+const NEUTRAL_QUALITY = 0.5;
+function mapToCatalog(media, catalog) {
+    const keyed = (index, key) => key === undefined ? undefined : index.get(key);
+    return (keyed(catalog.byId, media.crId) ??
+        keyed(catalog.bySlug, media.crSlug) ??
+        media.titles
+            .map((title) => catalog.byTitle.get(normalizeTitle(title)))
+            .find(Boolean));
+}
+const catalogQuality = (series) => series?.rating ? series.rating / STAR_COUNT : NEUTRAL_QUALITY;
+function candidatePool() {
+    const pool = new Map();
+    const candidateFor = (crId) => {
+        const known = pool.get(crId);
+        if (known)
+            return known;
+        const created = {
+            crId,
+            tags: new Map(),
+            quality: null,
+            popularity: 0,
+            crowd: [],
+        };
+        pool.set(crId, created);
+        return created;
+    };
+    const addShare = (candidate, seedId, share) => {
+        const entry = candidate.crowd.find((c) => c.seedId === seedId);
+        if (entry)
+            entry.share += share;
+        else
+            candidate.crowd.push({ seedId, share });
+    };
+    return { candidateFor, addShare, list: () => [...pool.values()] };
+}
+function mergeMedia(candidate, media) {
+    for (const [name, value] of media.tags) {
+        candidate.tags.set(name, Math.max(candidate.tags.get(name) ?? 0, value));
+    }
+    if (media.quality !== null) {
+        candidate.quality = Math.max(candidate.quality ?? 0, media.quality);
+    }
+    candidate.popularity = Math.max(candidate.popularity, media.popularity);
+}
+function candidatesFromAnilist(lookups, catalog) {
+    const pool = candidatePool();
+    const seedTags = new Map();
+    for (const [seedId, lookup] of lookups) {
+        if (!lookup)
+            continue;
+        seedTags.set(seedId, new Map(lookup.media.tags));
+        const positive = lookup.recs.filter((rec) => rec.rating > 0);
+        const total = sum(positive.map((rec) => rec.rating));
+        for (const rec of positive) {
+            const series = mapToCatalog(rec.media, catalog);
+            if (!series)
+                continue;
+            const candidate = pool.candidateFor(series.id);
+            mergeMedia(candidate, rec.media);
+            pool.addShare(candidate, seedId, rec.rating / total);
+        }
+    }
+    const candidates = pool.list().map((c) => ({
+        ...c,
+        quality: c.quality ?? catalogQuality(catalog.byId.get(c.crId)),
+    }));
+    return { seedTags, candidates };
+}
+function candidatesFromSimilar(similar, catalog) {
+    const pool = candidatePool();
+    for (const [seedId, ids] of similar) {
+        const known = ids
+            .map((id) => catalog.byId.get(id))
+            .filter((series) => series !== undefined);
+        const total = sum(known.map((_, rank) => 1 / (rank + 1)));
+        known.forEach((series, rank) => {
+            const candidate = pool.candidateFor(series.id);
+            candidate.tags = categoryTags(series);
+            candidate.popularity = series.ratingCount;
+            pool.addShare(candidate, seedId, 1 / (rank + 1) / total);
+        });
+    }
+    const candidates = pool.list().map((c) => ({
+        ...c,
+        quality: catalogQuality(catalog.byId.get(c.crId)),
+    }));
+    return { seedTags: new Map(), candidates };
+}
+
+// ---- crunchyroll-panels ----
+const WANTED_IMAGE_WIDTH = 240;
+const DESCRIPTION_LENGTH = 200;
+function toCatalogSeries(panel) {
+    const meta = panel.series_metadata ?? {};
+    const posters = panel.images?.poster_tall?.[0] ?? [];
+    const poster = posters.find((image) => image.width >= WANTED_IMAGE_WIDTH) ??
+        posters.at(-1);
+    return {
+        id: panel.id,
+        title: panel.title,
+        slug: panel.slug_title ?? "",
+        description: (panel.description ?? "").slice(0, DESCRIPTION_LENGTH),
+        categories: meta.tenant_categories ?? [],
+        year: meta.series_launch_year ?? null,
+        episodeCount: meta.episode_count ?? 0,
+        rating: Number(panel.rating?.average) || null,
+        ratingCount: panel.rating?.total ?? 0,
+        poster: poster?.source ?? null,
+    };
+}
+function toWatchlistItem(item) {
+    const panel = item.panel ?? {};
+    const episode = panel.episode_metadata;
+    return {
+        seriesId: episode?.series_id ?? (panel.type === "series" ? panel.id : undefined),
+        title: episode?.series_title ?? panel.title,
+        favorite: Boolean(item.is_favorite),
+        neverWatched: Boolean(item.never_watched),
+        fullyWatched: Boolean(item.fully_watched),
+    };
+}
+function toHistoryRow(item) {
+    const episode = item.panel?.episode_metadata ?? {};
+    return {
+        seriesId: episode.series_id,
+        seriesTitle: episode.series_title,
+        episodeId: item.id,
+        datePlayed: Date.parse(item.date_played) || 0,
+    };
+}
+function hasSeries(row) {
+    return Boolean(row.seriesId);
+}
+
+// ---- crunchyroll-session ----
+const BACKOFF_FACTOR = 2;
+const REQUESTS = {
+    spacingMs: 300,
+    pageSize: 100,
+    retries: 4,
+    backoffMs: 2000,
+    tokenLifetimeS: 300,
+    tokenMarginMs: 30000,
+    locale: "en-US",
+    errorDetailLength: 200,
+    deviceType: "Power Crunch",
+};
+const FALLBACK_CLIENT_ID = "noaihdevm_6iyg0a8l0q";
+class NotLoggedIn extends Error {
+}
+class Refused extends Error {
+}
+function sessionOf(link) {
+    if (!link.session)
+        throw new Error("Call login before any read");
+    return link.session;
+}
+async function login(link) {
+    const response = await link.fetch(`${link.origin}/auth/v1/token`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+            Authorization: `Basic ${btoa(`${link.clientId || FALLBACK_CLIENT_ID}:`)}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+            grant_type: "etp_rt_cookie",
+            device_id: link.deviceId,
+            device_type: REQUESTS.deviceType,
+        }).toString(),
+    });
+    const token = (response.ok ? await response.json() : {});
+    if (!token.access_token || !token.account_id) {
+        throw new NotLoggedIn(`token request answered ${String(response.status)}`);
+    }
+    const lifetimeMs = (token.expires_in ?? REQUESTS.tokenLifetimeS) * MS_PER_SECOND;
+    link.session = {
+        token: token.access_token,
+        accountId: token.account_id,
+        expiresAt: link.now() + lifetimeMs - REQUESTS.tokenMarginMs,
+    };
+}
+async function get(link, path, params) {
+    if (link.now() >= sessionOf(link).expiresAt)
+        await login(link);
+    const query = new URLSearchParams([
+        ...Object.entries(params).map(([name, value]) => [name, String(value)]),
+        ["locale", REQUESTS.locale],
+    ]);
+    const url = `${link.origin}${path}?${query.toString()}`;
+    for (let attempt = 0;; attempt += 1) {
+        await link.sleep(REQUESTS.spacingMs);
+        const response = await link.fetch(url, {
+            method: "GET",
+            headers: { Authorization: `Bearer ${sessionOf(link).token}` },
+        });
+        if (response.ok)
+            return (await response.json());
+        if (response.status !== TOO_MANY_REQUESTS || attempt >= REQUESTS.retries) {
+            const detail = (await response.text().catch(() => "")).slice(0, REQUESTS.errorDetailLength);
+            throw new Refused(`Crunchyroll answered ${String(response.status)} for ${path}${detail && `: ${detail}`}`);
+        }
+        await link.sleep(retryAfterMs(response) || REQUESTS.backoffMs * BACKOFF_FACTOR ** attempt);
+    }
+}
+async function readPages(link, request) {
+    const { reachedKnown = () => false, keepPartial = false } = request;
+    const rows = [];
+    let remaining = null;
+    for (let page = 0; page < request.maxPages; page += 1) {
+        link.progress(request.step, remaining);
+        const body = (await get(link, request.path, request.paramsFor(page, rows.length)).catch((error) => {
+            if (keepPartial && rows.length && error instanceof Refused) {
+                return { data: [] };
+            }
+            throw error;
+        }));
+        const data = body.data ?? [];
+        rows.push(...data);
+        const total = body.total ?? 0;
+        const more = Boolean(body.meta?.next_page) ||
+            total > rows.length ||
+            data.length >= REQUESTS.pageSize;
+        if (data.length === 0 || !more || reachedKnown(data))
+            break;
+        remaining =
+            total > rows.length
+                ? Math.ceil((total - rows.length) / REQUESTS.pageSize)
+                : null;
+    }
+    return rows;
+}
+function byOffset(extra) {
+    return (_page, start) => ({ ...extra, n: REQUESTS.pageSize, start });
+}
+function byPage(page) {
+    return { page: page + 1, page_size: REQUESTS.pageSize };
+}
+
+// ---- crunchyroll ----
+const TTL_DAYS = { catalogFull: 30, similar: 14, historyFull: 30 };
+const LISTS = {
+    historyPages: 20,
+    listPages: 40,
+    similarCount: 20,
+    catalogFullTtlMs: TTL_DAYS.catalogFull * DAY_MS,
+    catalogCheckTtlMs: DAY_MS,
+    similarTtlMs: TTL_DAYS.similar * DAY_MS,
+    historyFullTtlMs: TTL_DAYS.historyFull * DAY_MS,
+};
+const historyKey = (row) => `${row.episodeId}@${String(row.datePlayed)}`;
+async function readWatchlist(link) {
+    const rows = await readPages(link, {
+        step: "Reading your watchlist",
+        maxPages: LISTS.listPages,
+        path: `/content/v2/discover/${sessionOf(link).accountId}/watchlist`,
+        paramsFor: byOffset({}),
+    });
+    return rows.map(toWatchlistItem).filter(hasSeries);
+}
+async function readHistory(link) {
+    const { cache } = link;
+    const cached = cache.get("history", LISTS.historyFullTtlMs);
+    const known = new Set((cached ?? []).map(historyKey));
+    const pages = await readPages(link, {
+        step: cached ? "Reading new watch history" : "Reading your watch history",
+        maxPages: LISTS.historyPages,
+        path: `/content/v2/${sessionOf(link).accountId}/watch-history`,
+        paramsFor: byPage,
+        reachedKnown: (data) => data.some((item) => known.has(historyKey(toHistoryRow(item)))),
+        keepPartial: true,
+    });
+    const newestByEpisode = new Map();
+    for (const row of [...pages.map(toHistoryRow), ...(cached ?? [])]) {
+        if (hasSeries(row) && !newestByEpisode.has(row.episodeId)) {
+            newestByEpisode.set(row.episodeId, row);
+        }
+    }
+    const rows = [...newestByEpisode.values()];
+    cache.set("history", rows, cached ? cache.writtenAt("history") : undefined);
+    return rows;
+}
+async function readCatalog(link) {
+    const { cache } = link;
+    const browse = async (step, sortBy, reachedKnown = () => false) => {
+        const rows = await readPages(link, {
+            step,
+            maxPages: LISTS.listPages,
+            path: "/content/v2/discover/browse",
+            paramsFor: byOffset({ type: "series", ratings: "true", sort_by: sortBy }),
+            reachedKnown,
+        });
+        return rows.filter((panel) => panel.type === "series").map(toCatalogSeries);
+    };
+    const cached = cache.get("catalog", LISTS.catalogFullTtlMs);
+    if (cached && cache.get("catalogChecked", LISTS.catalogCheckTtlMs)) {
+        return cached.series;
+    }
+    let series;
+    if (cached) {
+        const known = new Map(cached.series.map((entry) => [entry.id, entry]));
+        const newest = await browse("Reading new series from the Crunchyroll catalog", "newly_added", (data) => data.some((panel) => known.has(panel.id)));
+        for (const entry of newest)
+            known.set(entry.id, entry);
+        series = [...known.values()];
+    }
+    else {
+        series = await browse("Reading the Crunchyroll catalog", "alphabetical");
+    }
+    cache.set("catalog", { series }, cached ? cache.writtenAt("catalog") : undefined);
+    cache.set("catalogChecked", true);
+    return series;
+}
+async function readSimilar(link, seriesId) {
+    const key = `similar:${seriesId}`;
+    const cached = link.cache.get(key, LISTS.similarTtlMs);
+    if (cached)
+        return cached;
+    const path = `/content/v2/discover/${sessionOf(link).accountId}/similar_to/${seriesId}`;
+    const body = (await get(link, path, {
+        n: LISTS.similarCount,
+    }));
+    const ids = (body.data ?? []).map((panel) => panel.id);
+    link.cache.set(key, ids);
+    return ids;
+}
+function createCrunchyroll(deps) {
+    const { now = () => Date.now(), origin = "" } = deps;
+    const link = { ...deps, now, origin, session: undefined };
+    return {
+        login: () => login(link),
+        watchlist: () => readWatchlist(link),
+        history: () => readHistory(link),
+        catalog: () => readCatalog(link),
+        similar: (seriesId) => readSimilar(link, seriesId),
+    };
+}
+
+// ---- recommend ----
+const SCORING = {
+    crowd: 0.55,
+    taste: 0.3,
+    quality: 0.15,
+    popularityPenalty: 0.05,
+    mmrLambda: 0.75,
+    mmrPool: 90,
+    limit: 30,
+    reasonCount: 3,
+    profileTagCount: 8,
+};
+const byDescending = (value) => (a, b) => value(b) - value(a);
+function buildProfile(seen, tagsOf) {
+    const profile = new Map();
+    for (const s of seen) {
+        for (const [name, value] of tagsOf(s.id)) {
+            profile.set(name, (profile.get(name) ?? 0) + s.weight * value);
+        }
+    }
+    return profile;
+}
+function diversify(scored, limit) {
+    const pool = scored.slice(0, SCORING.mmrPool);
+    const picked = [];
+    const marginal = (item) => SCORING.mmrLambda * item.score -
+        (1 - SCORING.mmrLambda) *
+            Math.max(0, ...picked.map((p) => cosine(item.candidate.tags, p.candidate.tags)));
+    while (picked.length < limit && pool.length) {
+        const best = pool.reduce((a, b) => (marginal(b) > marginal(a) ? b : a));
+        pool.splice(pool.indexOf(best), 1);
+        picked.push(best);
+    }
+    return picked;
+}
+function scoreFresh(input, profile, pull) {
+    const { seen, watched = new Set(), catalog, candidates } = input;
+    const seenIds = new Set(seen.map((s) => s.id));
+    const fresh = candidates.flatMap((candidate) => {
+        const series = catalog.byId.get(candidate.crId);
+        const hidden = seenIds.has(candidate.crId) || watched.has(candidate.crId);
+        return series && !hidden
+            ? [{ candidate, series, raw: sum(candidate.crowd.map(pull)) }]
+            : [];
+    });
+    const low = Math.min(...fresh.map((item) => item.raw));
+    const spread = Math.max(...fresh.map((item) => item.raw)) - low;
+    const maxPopularity = Math.max(1, ...fresh.map((item) => item.candidate.popularity));
+    return fresh
+        .map(({ candidate, series, raw }) => {
+        const parts = {
+            crowd: spread > 0 ? (raw - low) / spread : 1,
+            taste: Math.max(0, cosine(profile, candidate.tags)),
+            quality: candidate.quality,
+        };
+        const blend = SCORING.crowd * parts.crowd +
+            SCORING.taste * parts.taste +
+            SCORING.quality * parts.quality;
+        const fame = Math.log1p(candidate.popularity) / Math.log1p(maxPopularity);
+        const score = blend - SCORING.popularityPenalty * fame;
+        return { candidate, series, parts, score };
+    })
+        .sort(byDescending((item) => item.score));
+}
+function recommend(input) {
+    const { seen, catalog, seedTags, limit = SCORING.limit } = input;
+    const seenById = new Map(seen.map((s) => [s.id, s]));
+    const seedOf = (seedId) => {
+        const seed = seenById.get(seedId);
+        if (!seed)
+            throw new Error(`Seed ${seedId} is not a seen series`);
+        return seed;
+    };
+    const profile = buildProfile(seen, (id) => seedTags.get(id) ?? categoryTags(catalog.byId.get(id)));
+    const pull = (entry) => seedOf(entry.seedId).weight * entry.share;
+    const strongest = (entries, count) => entries
+        .filter(([, value]) => value > 0)
+        .sort(byDescending(([, value]) => value))
+        .slice(0, count)
+        .map(([name]) => name);
+    const scored = scoreFresh(input, profile, pull);
+    const recommendations = diversify(scored, limit).map(({ candidate, series, parts, score }) => ({
+        series,
+        score,
+        parts,
+        reasons: {
+            seeds: [...candidate.crowd]
+                .sort(byDescending(pull))
+                .slice(0, SCORING.reasonCount)
+                .map(({ seedId }) => seedOf(seedId).title),
+            tags: strongest([...candidate.tags].map(([name, value]) => [
+                name,
+                value * (profile.get(name) ?? 0),
+            ]), SCORING.reasonCount),
+        },
+    }));
+    return {
+        recommendations,
+        topTags: strongest([...profile], SCORING.profileTagCount),
+    };
+}
+
+// ---- seen ----
+const STATUS_RULES = {
+    completedShare: 0.8,
+    droppedShare: 0.4,
+    droppedAfterDays: 90,
+};
+const STATUS_WEIGHT = {
+    completed: 1,
+    watching: 0.5,
+    planned: 0.25,
+    dropped: -0.5,
+};
+const FAVORITE_BOOST = 1.5;
+const STATUS_TESTS = [
+    ["planned", (f) => f.episodesWatched === 0 && f.neverWatched],
+    [
+        "completed",
+        (f) => f.listedFullyWatched || f.share >= STATUS_RULES.completedShare,
+    ],
+    [
+        "dropped",
+        (f) => f.share < STATUS_RULES.droppedShare &&
+            f.idleDays > STATUS_RULES.droppedAfterDays,
+    ],
+];
+function deriveStatus(facts, episodeCount, now) {
+    const episodesWatched = facts.episodes.size;
+    const statusFacts = {
+        episodesWatched,
+        neverWatched: facts.neverWatched,
+        listedFullyWatched: facts.listedFullyWatched,
+        share: episodeCount !== undefined && episodeCount > 0
+            ? episodesWatched / episodeCount
+            : NaN,
+        idleDays: facts.lastPlayed ? (now - facts.lastPlayed) / DAY_MS : 0,
+    };
+    return STATUS_TESTS.find(([, test]) => test(statusFacts))?.[0] ?? "watching";
+}
+function collectFacts(history, watchlist) {
+    const facts = new Map();
+    const factsFor = (id, title) => {
+        const known = facts.get(id);
+        if (known)
+            return known;
+        const created = {
+            id,
+            title,
+            episodes: new Set(),
+            lastPlayed: 0,
+            favorite: false,
+            neverWatched: false,
+            listedFullyWatched: false,
+        };
+        facts.set(id, created);
+        return created;
+    };
+    for (const row of history) {
+        const f = factsFor(row.seriesId, row.seriesTitle);
+        f.episodes.add(row.episodeId);
+        f.lastPlayed = Math.max(f.lastPlayed, row.datePlayed || 0);
+    }
+    for (const item of watchlist) {
+        Object.assign(factsFor(item.seriesId, item.title), {
+            favorite: item.favorite,
+            neverWatched: item.neverWatched,
+            listedFullyWatched: item.fullyWatched,
+        });
+    }
+    return [...facts.values()];
+}
+function deriveSeen(input) {
+    return collectFacts(input.history, input.watchlist).map((f) => {
+        const series = input.catalog.byId.get(f.id);
+        const status = deriveStatus(f, series?.episodeCount, input.now);
+        const base = STATUS_WEIGHT[status];
+        return {
+            id: f.id,
+            title: series?.title ?? f.title,
+            status,
+            weight: f.favorite && base > 0 ? base * FAVORITE_BOOST : base,
+            episodesWatched: f.episodes.size,
+            lastPlayed: f.lastPlayed || null,
+            favorite: f.favorite,
+        };
+    });
+}
+function pickSeeds(seen, limit) {
+    return seen
+        .filter((s) => s.weight > 0)
+        .sort((a, b) => b.weight - a.weight || (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
+        .slice(0, limit);
+}
+function countByStatus(seen) {
+    const counts = { completed: 0, watching: 0, planned: 0, dropped: 0 };
+    for (const s of seen)
+        counts[s.status] += 1;
+    return counts;
+}
+
+// ---- ui ----
+const HOST_ID = "power-crunch-host";
+const CLOSE_EVENT = "power-crunch:close";
+const MODE_TEXT = {
+    anilist: "Engine: AniList crowd recommendations, ranked with your tag profile.",
+    "crunchyroll-only": 'Engine: Crunchyroll only. This page could not reach AniList, so the picks come from Crunchyroll "similar series" lists and categories.',
+};
+const STARS = "★★★★★";
+const PERCENT = 100;
+const STATUS_LABELS = [
+    ["completed", "Completed"],
+    ["watching", "Watching"],
+    ["planned", "Planned"],
+    ["dropped", "Dropped"],
+];
+const CSS = `
+:host { all: initial; }
+* { box-sizing: border-box; }
+.overlay {
+  position: fixed; inset: 0; z-index: 2147483647; overflow-y: auto; padding: 24px clamp(16px, 4vw, 56px) 48px;
+  background: #0b0b0d; color: #f1f1f1;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+h1 { margin: 0 auto 0 0; font-size: 22px; font-weight: 700; color: #ff640a; }
+button {
+  font: inherit; font-weight: 600; color: #f1f1f1; background: #23252b; border: 1px solid #4a4e58;
+  border-radius: 4px; padding: 8px 14px; cursor: pointer;
+}
+button:hover, button:focus-visible { border-color: #ff640a; color: #ff640a; outline: none; }
+a { color: #ff9a57; }
+.rating { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #dadada; }
+.stars { position: relative; display: inline-block; color: #3a3a42; letter-spacing: 1px; }
+.stars .lit { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: #ffb400; }
+.toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
+.mode, .progress, .notice, .summary { margin: 0 0 10px; }
+.mode { color: #a0a0a0; }
+.mode[data-mode="crunchyroll-only"] { color: #ffd166; }
+.progress { color: #2abdbb; }
+.notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
+.summary { color: #dadada; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
+.card { display: flex; gap: 12px; padding: 12px; background: #141519; border-radius: 6px; min-width: 0; }
+.poster { flex: 0 0 96px; width: 96px; height: 144px; object-fit: cover; border-radius: 4px; background: #23252b; }
+.body { min-width: 0; flex: 1; }
+.title { display: block; font-size: 15px; font-weight: 700; color: #ffffff; text-decoration: none; }
+.title:hover, .title:focus-visible { color: #ff640a; }
+.meta, .reason { margin: 4px 0 0; color: #a0a0a0; font-size: 12.5px; }
+.reason { color: #dadada; }
+.score { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #a0a0a0; }
+.bar { flex: 1; height: 6px; background: #23252b; border-radius: 3px; overflow: hidden; }
+.fill { height: 100%; background: #ff640a; }
+[hidden] { display: none; }
+`;
+const percent = (fraction) => Math.round(Math.min(1, Math.max(0, fraction)) * PERCENT);
+const show = (element, text) => {
+    Object.assign(element, { textContent: text, hidden: !text });
+};
+function builder(doc) {
+    return (tag, props = {}, children = []) => {
+        const element = Object.assign(doc.createElement(tag), props);
+        element.append(...children);
+        return element;
+    };
+}
+function stars(h, rating) {
+    const lit = h("span", { className: "lit", textContent: STARS });
+    lit.style.width = `${String((Math.min(rating, STAR_COUNT) / STAR_COUNT) * PERCENT)}%`;
+    return h("p", { className: "rating", title: "Crunchyroll star rating" }, [
+        h("span", { className: "stars", textContent: STARS }, [lit]),
+        h("span", { className: "rating-value", textContent: rating.toFixed(1) }),
+    ]);
+}
+function card(h, recommendation) {
+    const { series, score, parts, reasons } = recommendation;
+    const poster = series.poster
+        ? h("img", {
+            className: "poster",
+            src: series.poster,
+            alt: "",
+            loading: "lazy",
+        })
+        : h("div", { className: "poster" });
+    const fill = h("div", { className: "fill" });
+    fill.style.width = `${String(percent(score))}%`;
+    const meta = [
+        series.year,
+        series.episodeCount && `${String(series.episodeCount)} episodes`,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+    const reasonLines = [
+        reasons.seeds.length && `Because you watched ${reasons.seeds.join(", ")}`,
+        reasons.tags.length && `Tags: ${reasons.tags.join(", ")}`,
+    ].filter((line) => typeof line === "string");
+    const scoreTitle = `Crowd ${String(percent(parts.crowd))}, taste ${String(percent(parts.taste))}, quality ${String(percent(parts.quality))}`;
+    return h("article", { className: "card" }, [
+        poster,
+        h("div", { className: "body" }, [
+            h("a", {
+                className: "title",
+                href: `/series/${encodeURIComponent(series.id)}/${encodeURIComponent(series.slug)}`,
+                target: "_blank",
+                rel: "noopener",
+                title: series.description,
+                textContent: series.title,
+            }),
+            h("p", { className: "meta", textContent: meta }),
+            ...(series.rating ? [stars(h, series.rating)] : []),
+            h("div", { className: "score", title: scoreTitle }, [
+                h("div", { className: "bar" }, [fill]),
+                h("span", { textContent: String(percent(score)) }),
+            ]),
+            ...reasonLines.map((textContent) => h("p", { className: "reason", textContent })),
+        ]),
+    ]);
+}
+function buildParts(h, useHistory) {
+    const mode = h("p", { className: "mode", hidden: true });
+    const progress = h("p", { className: "progress", hidden: true });
+    const notice = h("p", { className: "notice", hidden: true });
+    const summary = h("p", { className: "summary", hidden: true });
+    const grid = h("div", { className: "grid" });
+    const refreshButton = h("button", {
+        type: "button",
+        textContent: "Refresh data",
+    });
+    const closeButton = h("button", { type: "button", textContent: "Close" });
+    const historyBox = h("input", { type: "checkbox", checked: useHistory });
+    const historyToggle = h("label", { className: "toggle" }, [
+        historyBox,
+        "Use watch history for recommendations",
+    ]);
+    const overlay = h("div", { className: "overlay" }, [
+        h("header", {}, [
+            h("h1", { textContent: "Power Crunch" }),
+            historyToggle,
+            refreshButton,
+            closeButton,
+        ]),
+        mode,
+        progress,
+        notice,
+        summary,
+        grid,
+    ]);
+    return {
+        mode,
+        progress,
+        notice,
+        summary,
+        grid,
+        overlay,
+        refreshButton,
+        closeButton,
+        historyBox,
+    };
+}
+function createHost(page, h, overlay) {
+    const host = h("div", { id: HOST_ID });
+    const shadow = host.attachShadow({ mode: "open" });
+    const sheet = new page.CSSStyleSheet();
+    sheet.replaceSync(CSS);
+    shadow.adoptedStyleSheets = [sheet];
+    shadow.append(overlay);
+    return host;
+}
+function createOverlay(page, options) {
+    const doc = page.document;
+    const h = builder(doc);
+    const parts = buildParts(h, options.useHistory);
+    const host = createHost(page, h, parts.overlay);
+    const onKey = (event) => {
+        if (event.key === "Escape")
+            close();
+    };
+    const close = () => {
+        doc.removeEventListener("keydown", onKey);
+        host.remove();
+        options.onClose();
+    };
+    parts.refreshButton.addEventListener("click", options.onRefresh);
+    parts.historyBox.addEventListener("change", () => {
+        options.onToggleHistory(parts.historyBox.checked);
+    });
+    parts.closeButton.addEventListener("click", close);
+    host.addEventListener(CLOSE_EVENT, close);
+    doc.addEventListener("keydown", onKey);
+    doc.body.append(host);
+    return {
+        close,
+        setProgress(step, remaining) {
+            const count = remaining == null ? "" : ` ${String(remaining)} requests left`;
+            show(parts.progress, step && `${step}…${count}`);
+        },
+        setMode(name) {
+            show(parts.mode, MODE_TEXT[name]);
+            parts.mode.dataset["mode"] = name;
+        },
+        setSummary({ counts, topTags }) {
+            const statusText = STATUS_LABELS.filter(([status]) => counts[status]).map(([status, label]) => `${label} ${String(counts[status])}`);
+            const tagText = topTags.length
+                ? `. Your top tags: ${topTags.join(", ")}.`
+                : "";
+            show(parts.summary, `${statusText.join(" · ")}${tagText}`);
+        },
+        setRecommendations(recommendations) {
+            parts.grid.replaceChildren(...recommendations.map((recommendation) => card(h, recommendation)));
+        },
+        showNotice(text, link) {
+            show(parts.notice, text);
+            if (link) {
+                parts.notice.append(" ", h("a", { href: link.href, textContent: link.label }));
+            }
+        },
+    };
+}
+
+// ---- main ----
+const CRUNCHYROLL_HOST = /(^|\.)crunchyroll\.com$/;
+const SEED_LIMIT = { anilist: 150, similar: 30 };
+const ANILIST_ROUND = 30;
+const HISTORY_PREF = "powerCrunchPref:useHistory";
+const LAST_RESULT_DAYS = 30;
+const LAST_RESULT_TTL_MS = LAST_RESULT_DAYS * DAY_MS;
+const messageOf = (error) => error instanceof Error ? error.message : String(error);
+const NOTICES = {
+    wrongSite: "Power Crunch reads your Crunchyroll lists, so it only runs on crunchyroll.com.",
+    loggedOut: "Crunchyroll did not accept your session. Log in to Crunchyroll, then click the bookmark again.",
+    empty: "Your watchlist is empty, so there is nothing to base recommendations on yet.",
+    historyFailed: (error) => `Watch history was not readable, so watched series are not hidden. ${messageOf(error)}`,
+    noPicks: "No recommendations were found for your lists.",
+    failed: (error) => `Power Crunch stopped: ${messageOf(error)}`,
+};
+class Closed extends Error {
+}
+function showLast(ui, cache, useHistory) {
+    const lastKey = `lastResult:${useHistory ? "history" : "watchlist"}`;
+    const show = (result) => {
+        ui.setMode(result.mode);
+        ui.setSummary(result);
+        ui.setRecommendations(result.recommendations);
+    };
+    const last = cache.get(lastKey, LAST_RESULT_TTL_MS);
+    if (last)
+        show(last);
+    return (result) => {
+        show(result);
+        cache.set(lastKey, result);
+    };
+}
+async function fromSimilar(run, lists, seeds) {
+    const similar = new Map();
+    const similarSeeds = seeds.slice(0, SEED_LIMIT.similar);
+    for (const [i, seed] of similarSeeds.entries()) {
+        run.ui.setProgress("Reading similar series from Crunchyroll", similarSeeds.length - i);
+        similar.set(seed.id, await lists.crunchyroll.similar(seed.id));
+    }
+    return candidatesFromSimilar(similar, lists.catalog);
+}
+async function rank(run, lists) {
+    const { ui, deps } = run;
+    const { seen, watched, catalog } = lists;
+    const anilist = createAnilist(deps);
+    const seeds = pickSeeds(seen, SEED_LIMIT.anilist);
+    const rounds = [];
+    for (let i = 0; i < seeds.length; i += ANILIST_ROUND) {
+        rounds.push(seeds.slice(i, i + ANILIST_ROUND));
+    }
+    const lookups = new Map();
+    const lookUp = async (round) => {
+        try {
+            for (const [seedId, lookup] of await anilist.lookup(round)) {
+                lookups.set(seedId, lookup);
+            }
+            return true;
+        }
+        catch (error) {
+            if (error instanceof Closed)
+                throw error;
+            return false;
+        }
+    };
+    const mode = (await lookUp(rounds[0] ?? [])) ? "anilist" : "crunchyroll-only";
+    ui.setMode(mode);
+    const render = (source) => {
+        const { recommendations, topTags } = recommend({
+            seen,
+            watched,
+            catalog,
+            ...source,
+        });
+        run.publish({
+            mode,
+            counts: countByStatus(seen),
+            topTags,
+            recommendations,
+        });
+        return recommendations.length;
+    };
+    const fromAnilist = async () => {
+        for (const round of rounds.slice(1)) {
+            render(candidatesFromAnilist(lookups, catalog));
+            if (!(await lookUp(round)))
+                break;
+        }
+        return candidatesFromAnilist(lookups, catalog);
+    };
+    const source = await (mode === "anilist"
+        ? fromAnilist()
+        : fromSimilar(run, lists, seeds));
+    if (!render(source))
+        ui.showNotice(NOTICES.noPicks);
+}
+async function load(run) {
+    const { win, ui, deps, useHistory } = run;
+    const crunchyroll = createCrunchyroll({
+        ...deps,
+        clientId: win.__APP_CONFIG__?.cxApiParams?.accountAuthClientId,
+        deviceId: /(?:^|; )device_id=([^;]+)/.exec(win.document.cookie)?.[1] ??
+            win.crypto.randomUUID(),
+    });
+    ui.setProgress("Signing in with your Crunchyroll session", null);
+    await crunchyroll.login();
+    const watchlist = await crunchyroll.watchlist();
+    const history = await crunchyroll.history().catch((error) => {
+        if (error instanceof Closed)
+            throw error;
+        ui.showNotice(NOTICES.historyFailed(error));
+        return [];
+    });
+    const watched = new Set(history.map((row) => row.seriesId));
+    const catalog = indexCatalog(await crunchyroll.catalog());
+    const seen = deriveSeen({
+        history: useHistory ? history : [],
+        watchlist,
+        catalog,
+        now: Date.now(),
+    });
+    if (!seen.length) {
+        ui.showNotice(NOTICES.empty);
+        return;
+    }
+    await rank(run, { crunchyroll, seen, watched, catalog });
+}
+function sleeper(win, state) {
+    return (ms) => new Promise((resolve, reject) => {
+        win.setTimeout(() => {
+            if (state.closed)
+                reject(new Closed());
+            else
+                resolve();
+        }, ms);
+    });
+}
+function start(win) {
+    const open = win.document.getElementById(HOST_ID);
+    if (open) {
+        open.dispatchEvent(new win.Event(CLOSE_EVENT));
+        return;
+    }
+    const state = { closed: false };
+    const cache = createCache(win.localStorage);
+    const restart = () => {
+        ui.close();
+        start(win);
+    };
+    const useHistory = win.localStorage.getItem(HISTORY_PREF) === "yes";
+    const ui = createOverlay(win, {
+        useHistory,
+        onToggleHistory: (checked) => {
+            win.localStorage.setItem(HISTORY_PREF, checked ? "yes" : "no");
+            restart();
+        },
+        onClose: () => {
+            state.closed = true;
+        },
+        onRefresh: () => {
+            cache.clear();
+            restart();
+        },
+    });
+    if (!CRUNCHYROLL_HOST.test(win.location.hostname)) {
+        ui.showNotice(NOTICES.wrongSite, {
+            href: "https://www.crunchyroll.com/",
+            label: "Open Crunchyroll",
+        });
+        return;
+    }
+    const publish = showLast(ui, cache, useHistory);
+    const deps = {
+        fetch: win.fetch.bind(win),
+        sleep: sleeper(win, state),
+        cache,
+        progress: ui.setProgress,
+    };
+    void load({ win, ui, deps, useHistory, publish })
+        .catch((error) => {
+        if (error instanceof Closed)
+            return;
+        ui.showNotice(error instanceof NotLoggedIn
+            ? NOTICES.loggedOut
+            : NOTICES.failed(error));
+    })
+        .finally(() => {
+        if (!state.closed)
+            ui.setProgress(null);
+    });
+}
+
+// ---- index ----
+start(window);
+})();

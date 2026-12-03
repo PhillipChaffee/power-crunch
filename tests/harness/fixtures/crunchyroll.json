@@ -1,0 +1,3606 @@
+{
+  "catalog": [
+    {
+      "id": "GFAKE00XQ",
+      "type": "series",
+      "title": "Iron Tide",
+      "slug_title": "iron-tide",
+      "description": "Iron Tide is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/0.svg" },
+            { "width": 240, "height": 360, "source": "/poster/0.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2008,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.0", "total": 800 }
+    },
+    {
+      "id": "GFAKE01XQ",
+      "type": "series",
+      "title": "Blade of the Ninth Sun",
+      "slug_title": "blade-of-the-ninth-sun",
+      "description": "Blade of the Ninth Sun is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/1.svg" },
+            { "width": 240, "height": 360, "source": "/poster/1.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2009,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.7", "total": 1713 }
+    },
+    {
+      "id": "GFAKE02XQ",
+      "type": "series",
+      "title": "Stormbreak Academy",
+      "slug_title": "stormbreak-academy",
+      "description": "Stormbreak Academy is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/2.svg" },
+            { "width": 240, "height": 360, "source": "/poster/2.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2010,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.4", "total": 2626 }
+    },
+    {
+      "id": "GFAKE03XQ",
+      "type": "series",
+      "title": "Ashen Vanguard",
+      "slug_title": "ashen-vanguard",
+      "description": "Ashen Vanguard is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/3.svg" },
+            { "width": 240, "height": 360, "source": "/poster/3.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2011,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.1", "total": 3539 }
+    },
+    {
+      "id": "GFAKE04XQ",
+      "type": "series",
+      "title": "Crimson Meridian",
+      "slug_title": "crimson-meridian",
+      "description": "Crimson Meridian is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/4.svg" },
+            { "width": 240, "height": 360, "source": "/poster/4.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2012,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.8", "total": 4452 }
+    },
+    {
+      "id": "GFAKE05XQ",
+      "type": "series",
+      "title": "Thunder Relay",
+      "slug_title": "thunder-relay",
+      "description": "Thunder Relay is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/5.svg" },
+            { "width": 240, "height": 360, "source": "/poster/5.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2013,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.5", "total": 5365 }
+    },
+    {
+      "id": "GFAKE06XQ",
+      "type": "series",
+      "title": "Wolfpath",
+      "slug_title": "wolfpath",
+      "description": "Wolfpath is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/6.svg" },
+            { "width": 240, "height": 360, "source": "/poster/6.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2014,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.2", "total": 6278 }
+    },
+    {
+      "id": "GFAKE07XQ",
+      "type": "series",
+      "title": "Zenith Brawlers",
+      "slug_title": "zenith-brawlers",
+      "description": "Zenith Brawlers is a made-up action, adventure, shonen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/7.svg" },
+            { "width": 240, "height": 360, "source": "/poster/7.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2015,
+        "tenant_categories": ["Action", "Adventure", "Shonen"]
+      },
+      "rating": { "average": "4.9", "total": 7191 }
+    },
+    {
+      "id": "GFAKE08XQ",
+      "type": "series",
+      "title": "Tea Break Committee",
+      "slug_title": "tea-break-committee",
+      "description": "Tea Break Committee is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/8.svg" },
+            { "width": 240, "height": 360, "source": "/poster/8.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2016,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.6", "total": 8104 }
+    },
+    {
+      "id": "GFAKE09XQ",
+      "type": "series",
+      "title": "Lazy Sunday Bakery",
+      "slug_title": "lazy-sunday-bakery",
+      "description": "Lazy Sunday Bakery is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/9.svg" },
+            { "width": 240, "height": 360, "source": "/poster/9.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2017,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.3", "total": 9017 }
+    },
+    {
+      "id": "GFAKE10XQ",
+      "type": "series",
+      "title": "My Neighbor Plays Tuba",
+      "slug_title": "my-neighbor-plays-tuba",
+      "description": "My Neighbor Plays Tuba is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/10.svg" },
+            { "width": 240, "height": 360, "source": "/poster/10.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2018,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.0", "total": 9930 }
+    },
+    {
+      "id": "GFAKE11XQ",
+      "type": "series",
+      "title": "After School Aquarium",
+      "slug_title": "after-school-aquarium",
+      "description": "After School Aquarium is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/11.svg" },
+            { "width": 240, "height": 360, "source": "/poster/11.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2019,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.7", "total": 10843 }
+    },
+    {
+      "id": "GFAKE12XQ",
+      "type": "series",
+      "title": "Mochi and Friends",
+      "slug_title": "mochi-and-friends",
+      "description": "Mochi and Friends is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/12.svg" },
+            { "width": 240, "height": 360, "source": "/poster/12.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2020,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.4", "total": 11756 }
+    },
+    {
+      "id": "GFAKE13XQ",
+      "type": "series",
+      "title": "The Quiet Laundromat",
+      "slug_title": "the-quiet-laundromat",
+      "description": "The Quiet Laundromat is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/13.svg" },
+            { "width": 240, "height": 360, "source": "/poster/13.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2021,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.1", "total": 12669 }
+    },
+    {
+      "id": "GFAKE14XQ",
+      "type": "series",
+      "title": "Rooftop Radio",
+      "slug_title": "rooftop-radio",
+      "description": "Rooftop Radio is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/14.svg" },
+            { "width": 240, "height": 360, "source": "/poster/14.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2022,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.8", "total": 13582 }
+    },
+    {
+      "id": "GFAKE15XQ",
+      "type": "series",
+      "title": "Cat Cafe Ledger",
+      "slug_title": "cat-cafe-ledger",
+      "description": "Cat Cafe Ledger is a made-up comedy, slice of life series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/15.svg" },
+            { "width": 240, "height": 360, "source": "/poster/15.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2023,
+        "tenant_categories": ["Comedy", "Slice of Life"]
+      },
+      "rating": { "average": "4.5", "total": 14495 }
+    },
+    {
+      "id": "GFAKE16XQ",
+      "type": "series",
+      "title": "Letters to Hoshino",
+      "slug_title": "letters-to-hoshino",
+      "description": "Letters to Hoshino is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/16.svg" },
+            { "width": 240, "height": 360, "source": "/poster/16.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2024,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.2", "total": 15408 }
+    },
+    {
+      "id": "GFAKE17XQ",
+      "type": "series",
+      "title": "Paper Lantern Promise",
+      "slug_title": "paper-lantern-promise",
+      "description": "Paper Lantern Promise is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/17.svg" },
+            { "width": 240, "height": 360, "source": "/poster/17.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2008,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.9", "total": 16321 }
+    },
+    {
+      "id": "GFAKE18XQ",
+      "type": "series",
+      "title": "Second Spring",
+      "slug_title": "second-spring",
+      "description": "Second Spring is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/18.svg" },
+            { "width": 240, "height": 360, "source": "/poster/18.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2009,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.6", "total": 17234 }
+    },
+    {
+      "id": "GFAKE19XQ",
+      "type": "series",
+      "title": "The Violinist Next Door",
+      "slug_title": "the-violinist-next-door",
+      "description": "The Violinist Next Door is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/19.svg" },
+            { "width": 240, "height": 360, "source": "/poster/19.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2010,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.3", "total": 18147 }
+    },
+    {
+      "id": "GFAKE20XQ",
+      "type": "series",
+      "title": "Rain on Platform Three",
+      "slug_title": "rain-on-platform-three",
+      "description": "Rain on Platform Three is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/20.svg" },
+            { "width": 240, "height": 360, "source": "/poster/20.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2011,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.0", "total": 19060 }
+    },
+    {
+      "id": "GFAKE21XQ",
+      "type": "series",
+      "title": "Glass Garden",
+      "slug_title": "glass-garden",
+      "description": "Glass Garden is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/21.svg" },
+            { "width": 240, "height": 360, "source": "/poster/21.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2012,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.7", "total": 19973 }
+    },
+    {
+      "id": "GFAKE22XQ",
+      "type": "series",
+      "title": "Half a Heartbeat",
+      "slug_title": "half-a-heartbeat",
+      "description": "Half a Heartbeat is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/22.svg" },
+            { "width": 240, "height": 360, "source": "/poster/22.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2013,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.4", "total": 20886 }
+    },
+    {
+      "id": "GFAKE23XQ",
+      "type": "series",
+      "title": "Winter Postcards",
+      "slug_title": "winter-postcards",
+      "description": "Winter Postcards is a made-up romance, drama, shojo series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/23.svg" },
+            { "width": 240, "height": 360, "source": "/poster/23.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2014,
+        "tenant_categories": ["Romance", "Drama", "Shojo"]
+      },
+      "rating": { "average": "4.1", "total": 21799 }
+    },
+    {
+      "id": "GFAKE24XQ",
+      "type": "series",
+      "title": "Orbital Decay",
+      "slug_title": "orbital-decay",
+      "description": "Orbital Decay is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/24.svg" },
+            { "width": 240, "height": 360, "source": "/poster/24.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2015,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.8", "total": 22712 }
+    },
+    {
+      "id": "GFAKE25XQ",
+      "type": "series",
+      "title": "Null Protocol",
+      "slug_title": "null-protocol",
+      "description": "Null Protocol is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/25.svg" },
+            { "width": 240, "height": 360, "source": "/poster/25.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2016,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.5", "total": 23625 }
+    },
+    {
+      "id": "GFAKE26XQ",
+      "type": "series",
+      "title": "The Seventh Signal",
+      "slug_title": "the-seventh-signal",
+      "description": "The Seventh Signal is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/26.svg" },
+            { "width": 240, "height": 360, "source": "/poster/26.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2017,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.2", "total": 24538 }
+    },
+    {
+      "id": "GFAKE27XQ",
+      "type": "series",
+      "title": "Chrome Lullaby",
+      "slug_title": "chrome-lullaby",
+      "description": "Chrome Lullaby is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/27.svg" },
+            { "width": 240, "height": 360, "source": "/poster/27.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2018,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.9", "total": 25451 }
+    },
+    {
+      "id": "GFAKE28XQ",
+      "type": "series",
+      "title": "Deep Field",
+      "slug_title": "deep-field",
+      "description": "Deep Field is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/28.svg" },
+            { "width": 240, "height": 360, "source": "/poster/28.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2019,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.6", "total": 26364 }
+    },
+    {
+      "id": "GFAKE29XQ",
+      "type": "series",
+      "title": "Static Bloom",
+      "slug_title": "static-bloom",
+      "description": "Static Bloom is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/29.svg" },
+            { "width": 240, "height": 360, "source": "/poster/29.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2020,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.3", "total": 27277 }
+    },
+    {
+      "id": "GFAKE30XQ",
+      "type": "series",
+      "title": "Parallax City",
+      "slug_title": "parallax-city",
+      "description": "Parallax City is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/30.svg" },
+            { "width": 240, "height": 360, "source": "/poster/30.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2021,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.0", "total": 28190 }
+    },
+    {
+      "id": "GFAKE31XQ",
+      "type": "series",
+      "title": "Last Uplink",
+      "slug_title": "last-uplink",
+      "description": "Last Uplink is a made-up sci-fi, thriller, seinen series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/31.svg" },
+            { "width": 240, "height": 360, "source": "/poster/31.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2022,
+        "tenant_categories": ["Sci-Fi", "Thriller", "Seinen"]
+      },
+      "rating": { "average": "4.7", "total": 29103 }
+    },
+    {
+      "id": "GFAKE32XQ",
+      "type": "series",
+      "title": "Moss and Ember",
+      "slug_title": "moss-and-ember",
+      "description": "Moss and Ember is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/32.svg" },
+            { "width": 240, "height": 360, "source": "/poster/32.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2023,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.4", "total": 30016 }
+    },
+    {
+      "id": "GFAKE33XQ",
+      "type": "series",
+      "title": "The Cartographer of Elsewhere",
+      "slug_title": "the-cartographer-of-elsewhere",
+      "description": "The Cartographer of Elsewhere is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/33.svg" },
+            { "width": 240, "height": 360, "source": "/poster/33.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2024,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.1", "total": 30929 }
+    },
+    {
+      "id": "GFAKE34XQ",
+      "type": "series",
+      "title": "Reborn as a Lighthouse Keeper",
+      "slug_title": "reborn-as-a-lighthouse-keeper",
+      "description": "Reborn as a Lighthouse Keeper is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/34.svg" },
+            { "width": 240, "height": 360, "source": "/poster/34.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2008,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.8", "total": 31842 }
+    },
+    {
+      "id": "GFAKE35XQ",
+      "type": "series",
+      "title": "Wyrmroot",
+      "slug_title": "wyrmroot",
+      "description": "Wyrmroot is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/35.svg" },
+            { "width": 240, "height": 360, "source": "/poster/35.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2009,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.5", "total": 32755 }
+    },
+    {
+      "id": "GFAKE36XQ",
+      "type": "series",
+      "title": "Seven Bells of Aldermoor",
+      "slug_title": "seven-bells-of-aldermoor",
+      "description": "Seven Bells of Aldermoor is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/36.svg" },
+            { "width": 240, "height": 360, "source": "/poster/36.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2010,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.2", "total": 33668 }
+    },
+    {
+      "id": "GFAKE37XQ",
+      "type": "series",
+      "title": "Hollow Crown Road",
+      "slug_title": "hollow-crown-road",
+      "description": "Hollow Crown Road is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/37.svg" },
+            { "width": 240, "height": 360, "source": "/poster/37.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2011,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.9", "total": 34581 }
+    },
+    {
+      "id": "GFAKE38XQ",
+      "type": "series",
+      "title": "Spellwright",
+      "slug_title": "spellwright",
+      "description": "Spellwright is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/38.svg" },
+            { "width": 240, "height": 360, "source": "/poster/38.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2012,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.6", "total": 35494 }
+    },
+    {
+      "id": "GFAKE39XQ",
+      "type": "series",
+      "title": "Gryphon Post",
+      "slug_title": "gryphon-post",
+      "description": "Gryphon Post is a made-up fantasy, adventure series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/39.svg" },
+            { "width": 240, "height": 360, "source": "/poster/39.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2013,
+        "tenant_categories": ["Fantasy", "Adventure"]
+      },
+      "rating": { "average": "4.3", "total": 36407 }
+    },
+    {
+      "id": "GFAKE40XQ",
+      "type": "series",
+      "title": "Full Court Echo",
+      "slug_title": "full-court-echo",
+      "description": "Full Court Echo is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/40.svg" },
+            { "width": 240, "height": 360, "source": "/poster/40.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2014,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.0", "total": 37320 }
+    },
+    {
+      "id": "GFAKE41XQ",
+      "type": "series",
+      "title": "Drumline Summer",
+      "slug_title": "drumline-summer",
+      "description": "Drumline Summer is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/41.svg" },
+            { "width": 240, "height": 360, "source": "/poster/41.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2015,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.7", "total": 38233 }
+    },
+    {
+      "id": "GFAKE42XQ",
+      "type": "series",
+      "title": "Spike Theory",
+      "slug_title": "spike-theory",
+      "description": "Spike Theory is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/42.svg" },
+            { "width": 240, "height": 360, "source": "/poster/42.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2016,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.4", "total": 39146 }
+    },
+    {
+      "id": "GFAKE43XQ",
+      "type": "series",
+      "title": "Encore at Dawn",
+      "slug_title": "encore-at-dawn",
+      "description": "Encore at Dawn is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/43.svg" },
+            { "width": 240, "height": 360, "source": "/poster/43.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2017,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.1", "total": 40059 }
+    },
+    {
+      "id": "GFAKE44XQ",
+      "type": "series",
+      "title": "Relay Hearts",
+      "slug_title": "relay-hearts",
+      "description": "Relay Hearts is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/44.svg" },
+            { "width": 240, "height": 360, "source": "/poster/44.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2018,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.8", "total": 40972 }
+    },
+    {
+      "id": "GFAKE45XQ",
+      "type": "series",
+      "title": "Backbeat Blue",
+      "slug_title": "backbeat-blue",
+      "description": "Backbeat Blue is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/45.svg" },
+            { "width": 240, "height": 360, "source": "/poster/45.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2019,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.5", "total": 41885 }
+    },
+    {
+      "id": "GFAKE46XQ",
+      "type": "series",
+      "title": "Net Rush",
+      "slug_title": "net-rush",
+      "description": "Net Rush is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/46.svg" },
+            { "width": 240, "height": 360, "source": "/poster/46.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 24,
+        "series_launch_year": 2020,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.2", "total": 42798 }
+    },
+    {
+      "id": "GFAKE47XQ",
+      "type": "series",
+      "title": "Final Chorus",
+      "slug_title": "final-chorus",
+      "description": "Final Chorus is a made-up sports, music series for the Power Crunch test harness.",
+      "images": {
+        "poster_tall": [
+          [
+            { "width": 60, "height": 90, "source": "/poster/47.svg" },
+            { "width": 240, "height": 360, "source": "/poster/47.svg" }
+          ]
+        ]
+      },
+      "series_metadata": {
+        "episode_count": 12,
+        "series_launch_year": 2021,
+        "tenant_categories": ["Sports", "Music"]
+      },
+      "rating": { "average": "4.9", "total": 43711 }
+    }
+  ],
+  "watchlist": [
+    {
+      "panel": {
+        "id": "GFAKE00XQ-E24",
+        "type": "episode",
+        "title": "Episode 24",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 24,
+          "duration_ms": 1440000
+        }
+      },
+      "new": false,
+      "is_favorite": true,
+      "fully_watched": true,
+      "never_watched": false,
+      "playhead": 1400
+    },
+    {
+      "panel": {
+        "id": "GFAKE09XQ-E7",
+        "type": "episode",
+        "title": "Episode 7",
+        "episode_metadata": {
+          "series_id": "GFAKE09XQ",
+          "series_title": "Lazy Sunday Bakery",
+          "season_id": "GFAKE09XQ-S1",
+          "episode_number": 7,
+          "duration_ms": 1440000
+        }
+      },
+      "new": false,
+      "is_favorite": false,
+      "fully_watched": false,
+      "never_watched": false,
+      "playhead": 0
+    },
+    {
+      "panel": {
+        "id": "GFAKE24XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE24XQ",
+          "series_title": "Orbital Decay",
+          "season_id": "GFAKE24XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      },
+      "new": false,
+      "is_favorite": false,
+      "fully_watched": false,
+      "never_watched": true,
+      "playhead": 0
+    },
+    {
+      "panel": {
+        "id": "GFAKE03XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE03XQ",
+          "series_title": "Ashen Vanguard",
+          "season_id": "GFAKE03XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      },
+      "new": false,
+      "is_favorite": false,
+      "fully_watched": false,
+      "never_watched": true,
+      "playhead": 0
+    }
+  ],
+  "history": [
+    {
+      "id": "GFAKE32XQ-E12",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-20T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E12",
+        "type": "episode",
+        "title": "Episode 12",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 12,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E11",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-19T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E11",
+        "type": "episode",
+        "title": "Episode 11",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 11,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E10",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-18T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E10",
+        "type": "episode",
+        "title": "Episode 10",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 10,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E9",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-17T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E9",
+        "type": "episode",
+        "title": "Episode 9",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 9,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E8",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-16T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E8",
+        "type": "episode",
+        "title": "Episode 8",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 8,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E7",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-15T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E7",
+        "type": "episode",
+        "title": "Episode 7",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 7,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E6",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-14T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E6",
+        "type": "episode",
+        "title": "Episode 6",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 6,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E5",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-13T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E5",
+        "type": "episode",
+        "title": "Episode 5",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 5,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E4",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-12T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E4",
+        "type": "episode",
+        "title": "Episode 4",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 4,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E3",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-11T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E3",
+        "type": "episode",
+        "title": "Episode 3",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 3,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E2",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-10T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E2",
+        "type": "episode",
+        "title": "Episode 2",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 2,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE32XQ-E1",
+      "parent_id": "GFAKE32XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-09T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE32XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE32XQ",
+          "series_title": "Moss and Ember",
+          "season_id": "GFAKE32XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE09XQ-E6",
+      "parent_id": "GFAKE09XQ",
+      "parent_type": "series",
+      "date_played": "2025-10-01T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE09XQ-E6",
+        "type": "episode",
+        "title": "Episode 6",
+        "episode_metadata": {
+          "series_id": "GFAKE09XQ",
+          "series_title": "Lazy Sunday Bakery",
+          "season_id": "GFAKE09XQ-S1",
+          "episode_number": 6,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE09XQ-E5",
+      "parent_id": "GFAKE09XQ",
+      "parent_type": "series",
+      "date_played": "2025-09-30T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE09XQ-E5",
+        "type": "episode",
+        "title": "Episode 5",
+        "episode_metadata": {
+          "series_id": "GFAKE09XQ",
+          "series_title": "Lazy Sunday Bakery",
+          "season_id": "GFAKE09XQ-S1",
+          "episode_number": 5,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE09XQ-E4",
+      "parent_id": "GFAKE09XQ",
+      "parent_type": "series",
+      "date_played": "2025-09-29T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE09XQ-E4",
+        "type": "episode",
+        "title": "Episode 4",
+        "episode_metadata": {
+          "series_id": "GFAKE09XQ",
+          "series_title": "Lazy Sunday Bakery",
+          "season_id": "GFAKE09XQ-S1",
+          "episode_number": 4,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE09XQ-E3",
+      "parent_id": "GFAKE09XQ",
+      "parent_type": "series",
+      "date_played": "2025-09-28T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE09XQ-E3",
+        "type": "episode",
+        "title": "Episode 3",
+        "episode_metadata": {
+          "series_id": "GFAKE09XQ",
+          "series_title": "Lazy Sunday Bakery",
+          "season_id": "GFAKE09XQ-S1",
+          "episode_number": 3,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE09XQ-E2",
+      "parent_id": "GFAKE09XQ",
+      "parent_type": "series",
+      "date_played": "2025-09-27T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE09XQ-E2",
+        "type": "episode",
+        "title": "Episode 2",
+        "episode_metadata": {
+          "series_id": "GFAKE09XQ",
+          "series_title": "Lazy Sunday Bakery",
+          "season_id": "GFAKE09XQ-S1",
+          "episode_number": 2,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE09XQ-E1",
+      "parent_id": "GFAKE09XQ",
+      "parent_type": "series",
+      "date_played": "2025-09-26T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE09XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE09XQ",
+          "series_title": "Lazy Sunday Bakery",
+          "season_id": "GFAKE09XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E24",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-09-01T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E24",
+        "type": "episode",
+        "title": "Episode 24",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 24,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E23",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-31T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E23",
+        "type": "episode",
+        "title": "Episode 23",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 23,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E22",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-30T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E22",
+        "type": "episode",
+        "title": "Episode 22",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 22,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E21",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-29T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E21",
+        "type": "episode",
+        "title": "Episode 21",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 21,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E20",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-28T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E20",
+        "type": "episode",
+        "title": "Episode 20",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 20,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E19",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-27T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E19",
+        "type": "episode",
+        "title": "Episode 19",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 19,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E18",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-26T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E18",
+        "type": "episode",
+        "title": "Episode 18",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 18,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E17",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-25T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E17",
+        "type": "episode",
+        "title": "Episode 17",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 17,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E16",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-24T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E16",
+        "type": "episode",
+        "title": "Episode 16",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 16,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E15",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-23T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E15",
+        "type": "episode",
+        "title": "Episode 15",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 15,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E14",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-22T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E14",
+        "type": "episode",
+        "title": "Episode 14",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 14,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E13",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-21T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E13",
+        "type": "episode",
+        "title": "Episode 13",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 13,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E12",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-20T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E12",
+        "type": "episode",
+        "title": "Episode 12",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 12,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E11",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-19T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E11",
+        "type": "episode",
+        "title": "Episode 11",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 11,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E10",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-18T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E10",
+        "type": "episode",
+        "title": "Episode 10",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 10,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E9",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-17T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E9",
+        "type": "episode",
+        "title": "Episode 9",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 9,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E8",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-16T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E8",
+        "type": "episode",
+        "title": "Episode 8",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 8,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E7",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-15T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E7",
+        "type": "episode",
+        "title": "Episode 7",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 7,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E6",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-14T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E6",
+        "type": "episode",
+        "title": "Episode 6",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 6,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E5",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-13T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E5",
+        "type": "episode",
+        "title": "Episode 5",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 5,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E4",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-12T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E4",
+        "type": "episode",
+        "title": "Episode 4",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 4,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E3",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-11T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E3",
+        "type": "episode",
+        "title": "Episode 3",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 3,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E2",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-10T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E2",
+        "type": "episode",
+        "title": "Episode 2",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 2,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE00XQ-E1",
+      "parent_id": "GFAKE00XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-09T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE00XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE00XQ",
+          "series_title": "Iron Tide",
+          "season_id": "GFAKE00XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E12",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-08-01T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E12",
+        "type": "episode",
+        "title": "Episode 12",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 12,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E11",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-31T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E11",
+        "type": "episode",
+        "title": "Episode 11",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 11,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E10",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-30T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E10",
+        "type": "episode",
+        "title": "Episode 10",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 10,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E9",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-29T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E9",
+        "type": "episode",
+        "title": "Episode 9",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 9,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E8",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-28T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E8",
+        "type": "episode",
+        "title": "Episode 8",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 8,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E7",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-27T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E7",
+        "type": "episode",
+        "title": "Episode 7",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 7,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E6",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-26T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E6",
+        "type": "episode",
+        "title": "Episode 6",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 6,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E5",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-25T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E5",
+        "type": "episode",
+        "title": "Episode 5",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 5,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E4",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-24T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E4",
+        "type": "episode",
+        "title": "Episode 4",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 4,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E3",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-23T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E3",
+        "type": "episode",
+        "title": "Episode 3",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 3,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E2",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-22T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E2",
+        "type": "episode",
+        "title": "Episode 2",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 2,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE01XQ-E1",
+      "parent_id": "GFAKE01XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-21T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE01XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE01XQ",
+          "series_title": "Blade of the Ninth Sun",
+          "season_id": "GFAKE01XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E24",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-07-01T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E24",
+        "type": "episode",
+        "title": "Episode 24",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 24,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E23",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-30T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E23",
+        "type": "episode",
+        "title": "Episode 23",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 23,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E22",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-29T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E22",
+        "type": "episode",
+        "title": "Episode 22",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 22,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E21",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-28T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E21",
+        "type": "episode",
+        "title": "Episode 21",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 21,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E20",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-27T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E20",
+        "type": "episode",
+        "title": "Episode 20",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 20,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E19",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-26T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E19",
+        "type": "episode",
+        "title": "Episode 19",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 19,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E18",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-25T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E18",
+        "type": "episode",
+        "title": "Episode 18",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 18,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E17",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-24T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E17",
+        "type": "episode",
+        "title": "Episode 17",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 17,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E16",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-23T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E16",
+        "type": "episode",
+        "title": "Episode 16",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 16,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E15",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-22T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E15",
+        "type": "episode",
+        "title": "Episode 15",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 15,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E14",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-21T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E14",
+        "type": "episode",
+        "title": "Episode 14",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 14,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E13",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-20T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E13",
+        "type": "episode",
+        "title": "Episode 13",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 13,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E12",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-19T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E12",
+        "type": "episode",
+        "title": "Episode 12",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 12,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E11",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-18T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E11",
+        "type": "episode",
+        "title": "Episode 11",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 11,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E10",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-17T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E10",
+        "type": "episode",
+        "title": "Episode 10",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 10,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E9",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-16T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E9",
+        "type": "episode",
+        "title": "Episode 9",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 9,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E8",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-15T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E8",
+        "type": "episode",
+        "title": "Episode 8",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 8,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E7",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-14T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E7",
+        "type": "episode",
+        "title": "Episode 7",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 7,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E6",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-13T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E6",
+        "type": "episode",
+        "title": "Episode 6",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 6,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E5",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-12T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E5",
+        "type": "episode",
+        "title": "Episode 5",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 5,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E4",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-11T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E4",
+        "type": "episode",
+        "title": "Episode 4",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 4,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E3",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-10T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E3",
+        "type": "episode",
+        "title": "Episode 3",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 3,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E2",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-09T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E2",
+        "type": "episode",
+        "title": "Episode 2",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 2,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE02XQ-E1",
+      "parent_id": "GFAKE02XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-08T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE02XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE02XQ",
+          "series_title": "Stormbreak Academy",
+          "season_id": "GFAKE02XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E24",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-06-01T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E24",
+        "type": "episode",
+        "title": "Episode 24",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 24,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E23",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-31T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E23",
+        "type": "episode",
+        "title": "Episode 23",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 23,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E22",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-30T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E22",
+        "type": "episode",
+        "title": "Episode 22",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 22,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E21",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-29T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E21",
+        "type": "episode",
+        "title": "Episode 21",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 21,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E20",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-28T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E20",
+        "type": "episode",
+        "title": "Episode 20",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 20,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E19",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-27T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E19",
+        "type": "episode",
+        "title": "Episode 19",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 19,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E18",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-26T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E18",
+        "type": "episode",
+        "title": "Episode 18",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 18,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E17",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-25T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E17",
+        "type": "episode",
+        "title": "Episode 17",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 17,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E16",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-24T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E16",
+        "type": "episode",
+        "title": "Episode 16",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 16,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E15",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-23T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E15",
+        "type": "episode",
+        "title": "Episode 15",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 15,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E14",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-22T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E14",
+        "type": "episode",
+        "title": "Episode 14",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 14,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E13",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-21T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E13",
+        "type": "episode",
+        "title": "Episode 13",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 13,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E12",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-20T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E12",
+        "type": "episode",
+        "title": "Episode 12",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 12,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E11",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-19T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E11",
+        "type": "episode",
+        "title": "Episode 11",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 11,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E10",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-18T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E10",
+        "type": "episode",
+        "title": "Episode 10",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 10,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E9",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-17T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E9",
+        "type": "episode",
+        "title": "Episode 9",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 9,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E8",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-16T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E8",
+        "type": "episode",
+        "title": "Episode 8",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 8,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E7",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-15T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E7",
+        "type": "episode",
+        "title": "Episode 7",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 7,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E6",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-14T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E6",
+        "type": "episode",
+        "title": "Episode 6",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 6,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E5",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-13T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E5",
+        "type": "episode",
+        "title": "Episode 5",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 5,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E4",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-12T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E4",
+        "type": "episode",
+        "title": "Episode 4",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 4,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E3",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-11T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E3",
+        "type": "episode",
+        "title": "Episode 3",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 3,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E2",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-10T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E2",
+        "type": "episode",
+        "title": "Episode 2",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 2,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE08XQ-E1",
+      "parent_id": "GFAKE08XQ",
+      "parent_type": "series",
+      "date_played": "2025-05-09T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE08XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE08XQ",
+          "series_title": "Tea Break Committee",
+          "season_id": "GFAKE08XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE16XQ-E2",
+      "parent_id": "GFAKE16XQ",
+      "parent_type": "series",
+      "date_played": "2025-01-15T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE16XQ-E2",
+        "type": "episode",
+        "title": "Episode 2",
+        "episode_metadata": {
+          "series_id": "GFAKE16XQ",
+          "series_title": "Letters to Hoshino",
+          "season_id": "GFAKE16XQ-S1",
+          "episode_number": 2,
+          "duration_ms": 1440000
+        }
+      }
+    },
+    {
+      "id": "GFAKE16XQ-E1",
+      "parent_id": "GFAKE16XQ",
+      "parent_type": "series",
+      "date_played": "2025-01-14T00:00:00.000Z",
+      "playhead": 1400,
+      "fully_watched": true,
+      "panel": {
+        "id": "GFAKE16XQ-E1",
+        "type": "episode",
+        "title": "Episode 1",
+        "episode_metadata": {
+          "series_id": "GFAKE16XQ",
+          "series_title": "Letters to Hoshino",
+          "season_id": "GFAKE16XQ-S1",
+          "episode_number": 1,
+          "duration_ms": 1440000
+        }
+      }
+    }
+  ],
+  "similar": {
+    "GFAKE00XQ": [
+      "GFAKE01XQ",
+      "GFAKE02XQ",
+      "GFAKE03XQ",
+      "GFAKE04XQ",
+      "GFAKE05XQ",
+      "GFAKE06XQ",
+      "GFAKE07XQ"
+    ],
+    "GFAKE01XQ": [
+      "GFAKE00XQ",
+      "GFAKE02XQ",
+      "GFAKE03XQ",
+      "GFAKE04XQ",
+      "GFAKE05XQ",
+      "GFAKE06XQ",
+      "GFAKE07XQ"
+    ],
+    "GFAKE02XQ": [
+      "GFAKE00XQ",
+      "GFAKE01XQ",
+      "GFAKE03XQ",
+      "GFAKE04XQ",
+      "GFAKE05XQ",
+      "GFAKE06XQ",
+      "GFAKE07XQ"
+    ],
+    "GFAKE03XQ": [
+      "GFAKE00XQ",
+      "GFAKE01XQ",
+      "GFAKE02XQ",
+      "GFAKE04XQ",
+      "GFAKE05XQ",
+      "GFAKE06XQ",
+      "GFAKE07XQ"
+    ],
+    "GFAKE04XQ": [
+      "GFAKE00XQ",
+      "GFAKE01XQ",
+      "GFAKE02XQ",
+      "GFAKE03XQ",
+      "GFAKE05XQ",
+      "GFAKE06XQ",
+      "GFAKE07XQ"
+    ],
+    "GFAKE05XQ": [
+      "GFAKE00XQ",
+      "GFAKE01XQ",
+      "GFAKE02XQ",
+      "GFAKE03XQ",
+      "GFAKE04XQ",
+      "GFAKE06XQ",
+      "GFAKE07XQ"
+    ],
+    "GFAKE06XQ": [
+      "GFAKE00XQ",
+      "GFAKE01XQ",
+      "GFAKE02XQ",
+      "GFAKE03XQ",
+      "GFAKE04XQ",
+      "GFAKE05XQ",
+      "GFAKE07XQ"
+    ],
+    "GFAKE07XQ": [
+      "GFAKE00XQ",
+      "GFAKE01XQ",
+      "GFAKE02XQ",
+      "GFAKE03XQ",
+      "GFAKE04XQ",
+      "GFAKE05XQ",
+      "GFAKE06XQ"
+    ],
+    "GFAKE08XQ": [
+      "GFAKE09XQ",
+      "GFAKE10XQ",
+      "GFAKE11XQ",
+      "GFAKE12XQ",
+      "GFAKE13XQ",
+      "GFAKE14XQ",
+      "GFAKE15XQ"
+    ],
+    "GFAKE09XQ": [
+      "GFAKE08XQ",
+      "GFAKE10XQ",
+      "GFAKE11XQ",
+      "GFAKE12XQ",
+      "GFAKE13XQ",
+      "GFAKE14XQ",
+      "GFAKE15XQ"
+    ],
+    "GFAKE10XQ": [
+      "GFAKE08XQ",
+      "GFAKE09XQ",
+      "GFAKE11XQ",
+      "GFAKE12XQ",
+      "GFAKE13XQ",
+      "GFAKE14XQ",
+      "GFAKE15XQ"
+    ],
+    "GFAKE11XQ": [
+      "GFAKE08XQ",
+      "GFAKE09XQ",
+      "GFAKE10XQ",
+      "GFAKE12XQ",
+      "GFAKE13XQ",
+      "GFAKE14XQ",
+      "GFAKE15XQ"
+    ],
+    "GFAKE12XQ": [
+      "GFAKE08XQ",
+      "GFAKE09XQ",
+      "GFAKE10XQ",
+      "GFAKE11XQ",
+      "GFAKE13XQ",
+      "GFAKE14XQ",
+      "GFAKE15XQ"
+    ],
+    "GFAKE13XQ": [
+      "GFAKE08XQ",
+      "GFAKE09XQ",
+      "GFAKE10XQ",
+      "GFAKE11XQ",
+      "GFAKE12XQ",
+      "GFAKE14XQ",
+      "GFAKE15XQ"
+    ],
+    "GFAKE14XQ": [
+      "GFAKE08XQ",
+      "GFAKE09XQ",
+      "GFAKE10XQ",
+      "GFAKE11XQ",
+      "GFAKE12XQ",
+      "GFAKE13XQ",
+      "GFAKE15XQ"
+    ],
+    "GFAKE15XQ": [
+      "GFAKE08XQ",
+      "GFAKE09XQ",
+      "GFAKE10XQ",
+      "GFAKE11XQ",
+      "GFAKE12XQ",
+      "GFAKE13XQ",
+      "GFAKE14XQ"
+    ],
+    "GFAKE16XQ": [
+      "GFAKE17XQ",
+      "GFAKE18XQ",
+      "GFAKE19XQ",
+      "GFAKE20XQ",
+      "GFAKE21XQ",
+      "GFAKE22XQ",
+      "GFAKE23XQ"
+    ],
+    "GFAKE17XQ": [
+      "GFAKE16XQ",
+      "GFAKE18XQ",
+      "GFAKE19XQ",
+      "GFAKE20XQ",
+      "GFAKE21XQ",
+      "GFAKE22XQ",
+      "GFAKE23XQ"
+    ],
+    "GFAKE18XQ": [
+      "GFAKE16XQ",
+      "GFAKE17XQ",
+      "GFAKE19XQ",
+      "GFAKE20XQ",
+      "GFAKE21XQ",
+      "GFAKE22XQ",
+      "GFAKE23XQ"
+    ],
+    "GFAKE19XQ": [
+      "GFAKE16XQ",
+      "GFAKE17XQ",
+      "GFAKE18XQ",
+      "GFAKE20XQ",
+      "GFAKE21XQ",
+      "GFAKE22XQ",
+      "GFAKE23XQ"
+    ],
+    "GFAKE20XQ": [
+      "GFAKE16XQ",
+      "GFAKE17XQ",
+      "GFAKE18XQ",
+      "GFAKE19XQ",
+      "GFAKE21XQ",
+      "GFAKE22XQ",
+      "GFAKE23XQ"
+    ],
+    "GFAKE21XQ": [
+      "GFAKE16XQ",
+      "GFAKE17XQ",
+      "GFAKE18XQ",
+      "GFAKE19XQ",
+      "GFAKE20XQ",
+      "GFAKE22XQ",
+      "GFAKE23XQ"
+    ],
+    "GFAKE22XQ": [
+      "GFAKE16XQ",
+      "GFAKE17XQ",
+      "GFAKE18XQ",
+      "GFAKE19XQ",
+      "GFAKE20XQ",
+      "GFAKE21XQ",
+      "GFAKE23XQ"
+    ],
+    "GFAKE23XQ": [
+      "GFAKE16XQ",
+      "GFAKE17XQ",
+      "GFAKE18XQ",
+      "GFAKE19XQ",
+      "GFAKE20XQ",
+      "GFAKE21XQ",
+      "GFAKE22XQ"
+    ],
+    "GFAKE24XQ": [
+      "GFAKE25XQ",
+      "GFAKE26XQ",
+      "GFAKE27XQ",
+      "GFAKE28XQ",
+      "GFAKE29XQ",
+      "GFAKE30XQ",
+      "GFAKE31XQ"
+    ],
+    "GFAKE25XQ": [
+      "GFAKE24XQ",
+      "GFAKE26XQ",
+      "GFAKE27XQ",
+      "GFAKE28XQ",
+      "GFAKE29XQ",
+      "GFAKE30XQ",
+      "GFAKE31XQ"
+    ],
+    "GFAKE26XQ": [
+      "GFAKE24XQ",
+      "GFAKE25XQ",
+      "GFAKE27XQ",
+      "GFAKE28XQ",
+      "GFAKE29XQ",
+      "GFAKE30XQ",
+      "GFAKE31XQ"
+    ],
+    "GFAKE27XQ": [
+      "GFAKE24XQ",
+      "GFAKE25XQ",
+      "GFAKE26XQ",
+      "GFAKE28XQ",
+      "GFAKE29XQ",
+      "GFAKE30XQ",
+      "GFAKE31XQ"
+    ],
+    "GFAKE28XQ": [
+      "GFAKE24XQ",
+      "GFAKE25XQ",
+      "GFAKE26XQ",
+      "GFAKE27XQ",
+      "GFAKE29XQ",
+      "GFAKE30XQ",
+      "GFAKE31XQ"
+    ],
+    "GFAKE29XQ": [
+      "GFAKE24XQ",
+      "GFAKE25XQ",
+      "GFAKE26XQ",
+      "GFAKE27XQ",
+      "GFAKE28XQ",
+      "GFAKE30XQ",
+      "GFAKE31XQ"
+    ],
+    "GFAKE30XQ": [
+      "GFAKE24XQ",
+      "GFAKE25XQ",
+      "GFAKE26XQ",
+      "GFAKE27XQ",
+      "GFAKE28XQ",
+      "GFAKE29XQ",
+      "GFAKE31XQ"
+    ],
+    "GFAKE31XQ": [
+      "GFAKE24XQ",
+      "GFAKE25XQ",
+      "GFAKE26XQ",
+      "GFAKE27XQ",
+      "GFAKE28XQ",
+      "GFAKE29XQ",
+      "GFAKE30XQ"
+    ],
+    "GFAKE32XQ": [
+      "GFAKE33XQ",
+      "GFAKE34XQ",
+      "GFAKE35XQ",
+      "GFAKE36XQ",
+      "GFAKE37XQ",
+      "GFAKE38XQ",
+      "GFAKE39XQ"
+    ],
+    "GFAKE33XQ": [
+      "GFAKE32XQ",
+      "GFAKE34XQ",
+      "GFAKE35XQ",
+      "GFAKE36XQ",
+      "GFAKE37XQ",
+      "GFAKE38XQ",
+      "GFAKE39XQ"
+    ],
+    "GFAKE34XQ": [
+      "GFAKE32XQ",
+      "GFAKE33XQ",
+      "GFAKE35XQ",
+      "GFAKE36XQ",
+      "GFAKE37XQ",
+      "GFAKE38XQ",
+      "GFAKE39XQ"
+    ],
+    "GFAKE35XQ": [
+      "GFAKE32XQ",
+      "GFAKE33XQ",
+      "GFAKE34XQ",
+      "GFAKE36XQ",
+      "GFAKE37XQ",
+      "GFAKE38XQ",
+      "GFAKE39XQ"
+    ],
+    "GFAKE36XQ": [
+      "GFAKE32XQ",
+      "GFAKE33XQ",
+      "GFAKE34XQ",
+      "GFAKE35XQ",
+      "GFAKE37XQ",
+      "GFAKE38XQ",
+      "GFAKE39XQ"
+    ],
+    "GFAKE37XQ": [
+      "GFAKE32XQ",
+      "GFAKE33XQ",
+      "GFAKE34XQ",
+      "GFAKE35XQ",
+      "GFAKE36XQ",
+      "GFAKE38XQ",
+      "GFAKE39XQ"
+    ],
+    "GFAKE38XQ": [
+      "GFAKE32XQ",
+      "GFAKE33XQ",
+      "GFAKE34XQ",
+      "GFAKE35XQ",
+      "GFAKE36XQ",
+      "GFAKE37XQ",
+      "GFAKE39XQ"
+    ],
+    "GFAKE39XQ": [
+      "GFAKE32XQ",
+      "GFAKE33XQ",
+      "GFAKE34XQ",
+      "GFAKE35XQ",
+      "GFAKE36XQ",
+      "GFAKE37XQ",
+      "GFAKE38XQ"
+    ],
+    "GFAKE40XQ": [
+      "GFAKE41XQ",
+      "GFAKE42XQ",
+      "GFAKE43XQ",
+      "GFAKE44XQ",
+      "GFAKE45XQ",
+      "GFAKE46XQ",
+      "GFAKE47XQ"
+    ],
+    "GFAKE41XQ": [
+      "GFAKE40XQ",
+      "GFAKE42XQ",
+      "GFAKE43XQ",
+      "GFAKE44XQ",
+      "GFAKE45XQ",
+      "GFAKE46XQ",
+      "GFAKE47XQ"
+    ],
+    "GFAKE42XQ": [
+      "GFAKE40XQ",
+      "GFAKE41XQ",
+      "GFAKE43XQ",
+      "GFAKE44XQ",
+      "GFAKE45XQ",
+      "GFAKE46XQ",
+      "GFAKE47XQ"
+    ],
+    "GFAKE43XQ": [
+      "GFAKE40XQ",
+      "GFAKE41XQ",
+      "GFAKE42XQ",
+      "GFAKE44XQ",
+      "GFAKE45XQ",
+      "GFAKE46XQ",
+      "GFAKE47XQ"
+    ],
+    "GFAKE44XQ": [
+      "GFAKE40XQ",
+      "GFAKE41XQ",
+      "GFAKE42XQ",
+      "GFAKE43XQ",
+      "GFAKE45XQ",
+      "GFAKE46XQ",
+      "GFAKE47XQ"
+    ],
+    "GFAKE45XQ": [
+      "GFAKE40XQ",
+      "GFAKE41XQ",
+      "GFAKE42XQ",
+      "GFAKE43XQ",
+      "GFAKE44XQ",
+      "GFAKE46XQ",
+      "GFAKE47XQ"
+    ],
+    "GFAKE46XQ": [
+      "GFAKE40XQ",
+      "GFAKE41XQ",
+      "GFAKE42XQ",
+      "GFAKE43XQ",
+      "GFAKE44XQ",
+      "GFAKE45XQ",
+      "GFAKE47XQ"
+    ],
+    "GFAKE47XQ": [
+      "GFAKE40XQ",
+      "GFAKE41XQ",
+      "GFAKE42XQ",
+      "GFAKE43XQ",
+      "GFAKE44XQ",
+      "GFAKE45XQ",
+      "GFAKE46XQ"
+    ]
+  }
+}

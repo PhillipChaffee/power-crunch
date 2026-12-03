@@ -1,0 +1,211 @@
+import { expect, test, vi } from "vitest";
+import type { Recommendation } from "../src/recommend";
+import {
+  CLOSE_EVENT,
+  HOST_ID,
+  createOverlay,
+  type OverlayOptions,
+} from "../src/ui";
+import { series } from "./support/builders";
+import { createPage, dashboard } from "./support/page";
+
+/**
+ * Opens the dashboard on an empty page, with spies for its event handlers.
+ * @param options - Overrides, for example the first checkbox state.
+ * @returns The page, the dashboard handle, the spies, and a reader for what the user sees.
+ */
+function open(options: Partial<OverlayOptions> = {}) {
+  const page = createPage();
+  const handlers = {
+    onClose: vi.fn<() => void>(),
+    onRefresh: vi.fn<() => void>(),
+    onToggleHistory: vi.fn<(checked: boolean) => void>(),
+  };
+  const ui = createOverlay(page, {
+    useHistory: false,
+    ...handlers,
+    ...options,
+  });
+  return { page, ui, handlers, view: dashboard(page) };
+}
+
+const pick = (extra: Partial<Recommendation> = {}): Recommendation => ({
+  series: series("GPICK", {
+    title: "Picked Show",
+    slug: "picked show",
+    description: "About the show.",
+    poster: "/poster/1.svg",
+    rating: 4.5,
+    year: 2019,
+  }),
+  score: 0.64,
+  parts: { crowd: 1, taste: 0.5, quality: 0.8 },
+  reasons: { seeds: ["Iron Tide", "Wolfpath"], tags: ["Action", "Magic"] },
+  ...extra,
+});
+const press = (page: ReturnType<typeof createPage>, key: string): void => {
+  page.document.dispatchEvent(
+    Object.assign(new page.Event("keydown"), { key }),
+  );
+};
+
+test("the dashboard opens in a shadow root with one adopted stylesheet and no injected style", () => {
+  const { page, view } = open({ useHistory: true });
+
+  expect(page.document.body.children).toHaveLength(1);
+  expect(page.document.body.firstElementChild?.id).toBe(HOST_ID);
+  expect(view.root().adoptedStyleSheets).toHaveLength(1);
+  expect(view.all("style, script")).toStrictEqual([]);
+  expect(view.all("button").map((b) => b.textContent)).toStrictEqual([
+    "Refresh data",
+    "Close",
+  ]);
+  expect(view.root().querySelector("input")?.checked).toBe(true);
+  expect(view.text(".toggle")).toBe("Use watch history for recommendations");
+  for (const line of [".mode", ".progress", ".notice", ".summary"]) {
+    expect(view.text(line)).toBeNull();
+  }
+});
+
+test("progress shows the step, the requests that are left, or nothing", () => {
+  const { ui, view } = open();
+  ui.setProgress("Reading your watchlist", null);
+  expect(view.text(".progress")).toBe("Reading your watchlist…");
+  ui.setProgress("Reading the Crunchyroll catalog", 3);
+  expect(view.text(".progress")).toBe(
+    "Reading the Crunchyroll catalog… 3 requests left",
+  );
+  ui.setProgress("Reading the Crunchyroll catalog");
+  expect(view.text(".progress")).toBe("Reading the Crunchyroll catalog…");
+  ui.setProgress(null);
+  expect(view.text(".progress")).toBeNull();
+});
+
+test("the mode line names the engine and marks the fallback", () => {
+  const { ui, view } = open();
+  ui.setMode("anilist");
+  expect(view.text(".mode")).toMatch(/^Engine: AniList crowd recommendations/);
+  expect(view.all(".mode")[0]?.dataset["mode"]).toBe("anilist");
+  ui.setMode("crunchyroll-only");
+  expect(view.text(".mode")).toMatch(/could not reach AniList/);
+  expect(view.all(".mode")[0]?.dataset["mode"]).toBe("crunchyroll-only");
+});
+
+test("the summary lists the statuses that have series, then the top tags", () => {
+  const { ui, view } = open();
+  const counts = { completed: 4, watching: 0, planned: 2, dropped: 1 };
+  ui.setSummary({ counts, topTags: ["Action", "Magic"] });
+  expect(view.text(".summary")).toBe(
+    "Completed 4 · Planned 2 · Dropped 1. Your top tags: Action, Magic.",
+  );
+  ui.setSummary({ counts: { ...counts, watching: 3 }, topTags: [] });
+  expect(view.text(".summary")).toBe(
+    "Completed 4 · Watching 3 · Planned 2 · Dropped 1",
+  );
+});
+
+test("a card shows the poster, a safe link, the stars, the score, and the reasons", () => {
+  const { ui, view } = open();
+  ui.setRecommendations([pick()]);
+  const [card] = view.all(".card");
+  const link = card?.querySelector<HTMLAnchorElement>("a.title");
+
+  expect(card?.querySelector("img.poster")?.getAttribute("src")).toBe(
+    "/poster/1.svg",
+  );
+  expect(link?.getAttribute("href")).toBe("/series/GPICK/picked%20show");
+  expect([link?.target, link?.rel, link?.title]).toStrictEqual([
+    "_blank",
+    "noopener",
+    "About the show.",
+  ]);
+  expect(link?.textContent).toBe("Picked Show");
+  expect(view.text(".meta")).toBe("2019 · 12 episodes");
+  expect(view.text(".rating-value")).toBe("4.5");
+  expect(view.all(".stars .lit")[0]?.style.width).toBe("90%");
+  expect(view.all(".fill")[0]?.style.width).toBe("64%");
+  expect(view.text(".score span")).toBe("64");
+  expect(view.all(".score")[0]?.title).toBe("Crowd 100, taste 50, quality 80");
+  expect(view.all(".reason").map((r) => r.textContent)).toStrictEqual([
+    "Because you watched Iron Tide, Wolfpath",
+    "Tags: Action, Magic",
+  ]);
+});
+
+test("a card leaves out what the series does not have", () => {
+  const { ui, view } = open();
+  const bare = series("GBARE", { year: null, episodeCount: 0, rating: null });
+  ui.setRecommendations([
+    pick({ series: bare, reasons: { seeds: [], tags: [] }, score: 1.4 }),
+    pick({ series: series("GSIX", { rating: 6 }), score: -0.2 }),
+  ]);
+
+  expect(view.all(".card")).toHaveLength(2);
+  expect(view.all("img.poster")).toStrictEqual([]);
+  expect(view.all("div.poster")).toHaveLength(2);
+  expect(view.all(".meta").map((m) => m.textContent)).toStrictEqual([
+    "",
+    "2020 · 12 episodes",
+  ]);
+  expect(view.all(".rating-value").map((r) => r.textContent)).toStrictEqual([
+    "6.0",
+  ]);
+  expect(view.all(".stars .lit")[0]?.style.width).toBe("100%");
+  expect(view.all(".fill").map((f) => f.style.width)).toStrictEqual([
+    "100%",
+    "0%",
+  ]);
+  expect(view.all(".reason")).toHaveLength(2);
+
+  ui.setRecommendations([]);
+  expect(view.all(".card")).toStrictEqual([]);
+});
+
+test("a notice shows text, and a link when one is given", () => {
+  const { ui, view } = open();
+  ui.showNotice("Your watchlist is empty.");
+  expect(view.text(".notice")).toBe("Your watchlist is empty.");
+  expect(view.all(".notice a")).toStrictEqual([]);
+
+  ui.showNotice("Wrong site.", { href: "https://x.test/", label: "Open it" });
+  expect(view.text(".notice")).toBe("Wrong site. Open it");
+  expect(view.all(".notice a")[0]?.getAttribute("href")).toBe(
+    "https://x.test/",
+  );
+});
+
+test("the buttons and the checkbox report to their handlers", () => {
+  const { handlers, view } = open();
+  const [refresh] = view.all("button");
+  const box = view.root().querySelector("input");
+
+  refresh?.click();
+  expect(handlers.onRefresh).toHaveBeenCalledTimes(1);
+
+  box?.click();
+  expect(handlers.onToggleHistory).toHaveBeenLastCalledWith(true);
+  box?.click();
+  expect(handlers.onToggleHistory).toHaveBeenLastCalledWith(false);
+  expect(handlers.onClose).not.toHaveBeenCalled();
+});
+
+test("the Close button, the Escape key, and the close event each close the dashboard once", () => {
+  const byButton = open();
+  byButton.view.all("button")[1]?.click();
+  expect(byButton.view.isOpen()).toBe(false);
+  expect(byButton.handlers.onClose).toHaveBeenCalledTimes(1);
+
+  const byKey = open();
+  press(byKey.page, "Enter");
+  expect(byKey.view.isOpen()).toBe(true);
+  press(byKey.page, "Escape");
+  expect(byKey.view.isOpen()).toBe(false);
+  press(byKey.page, "Escape");
+  expect(byKey.handlers.onClose).toHaveBeenCalledTimes(1);
+
+  const byEvent = open();
+  const host = byEvent.page.document.getElementById(HOST_ID);
+  host?.dispatchEvent(new byEvent.page.Event(CLOSE_EVENT));
+  expect(byEvent.view.isOpen()).toBe(false);
+  expect(byEvent.handlers.onClose).toHaveBeenCalledTimes(1);
+});

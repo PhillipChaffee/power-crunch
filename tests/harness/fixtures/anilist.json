@@ -1,0 +1,1465 @@
+{
+  "media": [
+    {
+      "id": 1000,
+      "title": { "romaji": "Iron Tide (romaji)", "english": "Iron Tide" },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 90 },
+        { "name": "Swordplay", "rank": 75 },
+        { "name": "Tournament", "rank": 60 }
+      ],
+      "averageScore": 62,
+      "popularity": 5000,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE00XQ/iron-tide"
+        }
+      ],
+      "recs": [
+        { "id": 1001, "rating": 100 },
+        { "id": 1002, "rating": 90 },
+        { "id": 1003, "rating": 80 },
+        { "id": 1004, "rating": 70 },
+        { "id": 1005, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1008, "rating": 15 },
+        { "id": 9000, "rating": 500 },
+        { "id": 2001, "rating": 60 },
+        { "id": 1047, "rating": -5 }
+      ]
+    },
+    {
+      "id": 1001,
+      "title": {
+        "romaji": "Blade of the Ninth Sun (romaji)",
+        "english": "Blade of the Ninth Sun"
+      },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 89 },
+        { "name": "Swordplay", "rank": 74 },
+        { "name": "Tournament", "rank": 59 }
+      ],
+      "averageScore": 73,
+      "popularity": 8100,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/blade-of-the-ninth-sun"
+        }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1002, "rating": 90 },
+        { "id": 1003, "rating": 80 },
+        { "id": 1004, "rating": 70 },
+        { "id": 1005, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1009, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1002,
+      "title": {
+        "romaji": "Stormbreak Academy (romaji)",
+        "english": "Stormbreak Academy"
+      },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 88 },
+        { "name": "Swordplay", "rank": 73 },
+        { "name": "Tournament", "rank": 58 }
+      ],
+      "averageScore": 84,
+      "popularity": 11200,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1001, "rating": 90 },
+        { "id": 1003, "rating": 80 },
+        { "id": 1004, "rating": 70 },
+        { "id": 1005, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1010, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1003,
+      "title": { "romaji": "Ashen Vanguard", "english": null },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 87 },
+        { "name": "Swordplay", "rank": 72 },
+        { "name": "Tournament", "rank": 57 }
+      ],
+      "averageScore": 65,
+      "popularity": 14300,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE03XQ/ashen-vanguard"
+        }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1001, "rating": 90 },
+        { "id": 1002, "rating": 80 },
+        { "id": 1004, "rating": 70 },
+        { "id": 1005, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1011, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1004,
+      "title": {
+        "romaji": "Crimson Meridian (romaji)",
+        "english": "Crimson Meridian"
+      },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 86 },
+        { "name": "Swordplay", "rank": 71 },
+        { "name": "Tournament", "rank": 56 }
+      ],
+      "averageScore": 76,
+      "popularity": 17400,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/crimson-meridian"
+        }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1001, "rating": 90 },
+        { "id": 1002, "rating": 80 },
+        { "id": 1003, "rating": 70 },
+        { "id": 1005, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1012, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1005,
+      "title": {
+        "romaji": "Thunder Relay (romaji)",
+        "english": "Thunder Relay"
+      },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 85 },
+        { "name": "Swordplay", "rank": 70 },
+        { "name": "Tournament", "rank": 55 }
+      ],
+      "averageScore": 87,
+      "popularity": 20500,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1001, "rating": 90 },
+        { "id": 1002, "rating": 80 },
+        { "id": 1003, "rating": 70 },
+        { "id": 1004, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1013, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1006,
+      "title": { "romaji": "Wolfpath (romaji)", "english": "Wolfpath" },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 84 },
+        { "name": "Swordplay", "rank": 69 },
+        { "name": "Tournament", "rank": 54 }
+      ],
+      "averageScore": 68,
+      "popularity": 23600,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE06XQ/wolfpath"
+        }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1001, "rating": 90 },
+        { "id": 1002, "rating": 80 },
+        { "id": 1003, "rating": 70 },
+        { "id": 1004, "rating": 60 },
+        { "id": 1005, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1014, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1007,
+      "title": {
+        "romaji": "Zenith Brawlers (romaji)",
+        "english": "Zenith Brawlers"
+      },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 83 },
+        { "name": "Swordplay", "rank": 68 },
+        { "name": "Tournament", "rank": 53 }
+      ],
+      "averageScore": 79,
+      "popularity": 26700,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/zenith-brawlers"
+        }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1001, "rating": 90 },
+        { "id": 1002, "rating": 80 },
+        { "id": 1003, "rating": 70 },
+        { "id": 1004, "rating": 60 },
+        { "id": 1005, "rating": 50 },
+        { "id": 1006, "rating": 40 },
+        { "id": 1015, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1008,
+      "title": {
+        "romaji": "Tea Break Committee (romaji)",
+        "english": "Tea Break Committee"
+      },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 90 },
+        { "name": "Iyashikei", "rank": 75 },
+        { "name": "Food", "rank": 60 }
+      ],
+      "averageScore": 90,
+      "popularity": 29800,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1009, "rating": 100 },
+        { "id": 1010, "rating": 90 },
+        { "id": 1011, "rating": 80 },
+        { "id": 1012, "rating": 70 },
+        { "id": 1013, "rating": 60 },
+        { "id": 1014, "rating": 50 },
+        { "id": 1015, "rating": 40 },
+        { "id": 1016, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1009,
+      "title": {
+        "romaji": "Lazy Sunday Bakery (romaji)",
+        "english": "Lazy Sunday Bakery"
+      },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 89 },
+        { "name": "Iyashikei", "rank": 74 },
+        { "name": "Food", "rank": 59 }
+      ],
+      "averageScore": 71,
+      "popularity": 32900,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE09XQ/lazy-sunday-bakery"
+        }
+      ],
+      "recs": [
+        { "id": 1008, "rating": 100 },
+        { "id": 1010, "rating": 90 },
+        { "id": 1011, "rating": 80 },
+        { "id": 1012, "rating": 70 },
+        { "id": 1013, "rating": 60 },
+        { "id": 1014, "rating": 50 },
+        { "id": 1015, "rating": 40 },
+        { "id": 1017, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1010,
+      "title": { "romaji": "My Neighbor Plays Tuba", "english": null },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 88 },
+        { "name": "Iyashikei", "rank": 73 },
+        { "name": "Food", "rank": 58 }
+      ],
+      "averageScore": 82,
+      "popularity": 36000,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/my-neighbor-plays-tuba"
+        }
+      ],
+      "recs": [
+        { "id": 1008, "rating": 100 },
+        { "id": 1009, "rating": 90 },
+        { "id": 1011, "rating": 80 },
+        { "id": 1012, "rating": 70 },
+        { "id": 1013, "rating": 60 },
+        { "id": 1014, "rating": 50 },
+        { "id": 1015, "rating": 40 },
+        { "id": 1018, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1011,
+      "title": {
+        "romaji": "After School Aquarium (romaji)",
+        "english": "After School Aquarium"
+      },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 87 },
+        { "name": "Iyashikei", "rank": 72 },
+        { "name": "Food", "rank": 57 }
+      ],
+      "averageScore": 63,
+      "popularity": 39100,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1008, "rating": 100 },
+        { "id": 1009, "rating": 90 },
+        { "id": 1010, "rating": 80 },
+        { "id": 1012, "rating": 70 },
+        { "id": 1013, "rating": 60 },
+        { "id": 1014, "rating": 50 },
+        { "id": 1015, "rating": 40 },
+        { "id": 1019, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1012,
+      "title": {
+        "romaji": "Mochi and Friends (romaji)",
+        "english": "Mochi and Friends"
+      },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 86 },
+        { "name": "Iyashikei", "rank": 71 },
+        { "name": "Food", "rank": 56 }
+      ],
+      "averageScore": 74,
+      "popularity": 42200,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE12XQ/mochi-and-friends"
+        }
+      ],
+      "recs": [
+        { "id": 1008, "rating": 100 },
+        { "id": 1009, "rating": 90 },
+        { "id": 1010, "rating": 80 },
+        { "id": 1011, "rating": 70 },
+        { "id": 1013, "rating": 60 },
+        { "id": 1014, "rating": 50 },
+        { "id": 1015, "rating": 40 },
+        { "id": 1020, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1013,
+      "title": {
+        "romaji": "The Quiet Laundromat (romaji)",
+        "english": "The Quiet Laundromat"
+      },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 85 },
+        { "name": "Iyashikei", "rank": 70 },
+        { "name": "Food", "rank": 55 }
+      ],
+      "averageScore": 85,
+      "popularity": 45300,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/the-quiet-laundromat"
+        }
+      ],
+      "recs": [
+        { "id": 1008, "rating": 100 },
+        { "id": 1009, "rating": 90 },
+        { "id": 1010, "rating": 80 },
+        { "id": 1011, "rating": 70 },
+        { "id": 1012, "rating": 60 },
+        { "id": 1014, "rating": 50 },
+        { "id": 1015, "rating": 40 },
+        { "id": 1021, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1014,
+      "title": {
+        "romaji": "Rooftop Radio (romaji)",
+        "english": "Rooftop Radio"
+      },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 84 },
+        { "name": "Iyashikei", "rank": 69 },
+        { "name": "Food", "rank": 54 }
+      ],
+      "averageScore": 66,
+      "popularity": 48400,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1008, "rating": 100 },
+        { "id": 1009, "rating": 90 },
+        { "id": 1010, "rating": 80 },
+        { "id": 1011, "rating": 70 },
+        { "id": 1012, "rating": 60 },
+        { "id": 1013, "rating": 50 },
+        { "id": 1015, "rating": 40 },
+        { "id": 1022, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1015,
+      "title": {
+        "romaji": "Cat Cafe Ledger (romaji)",
+        "english": "Cat Cafe Ledger"
+      },
+      "genres": ["Comedy", "Slice of Life"],
+      "tags": [
+        { "name": "School Club", "rank": 83 },
+        { "name": "Iyashikei", "rank": 68 },
+        { "name": "Food", "rank": 53 }
+      ],
+      "averageScore": 77,
+      "popularity": 51500,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE15XQ/cat-cafe-ledger"
+        }
+      ],
+      "recs": [
+        { "id": 1008, "rating": 100 },
+        { "id": 1009, "rating": 90 },
+        { "id": 1010, "rating": 80 },
+        { "id": 1011, "rating": 70 },
+        { "id": 1012, "rating": 60 },
+        { "id": 1013, "rating": 50 },
+        { "id": 1014, "rating": 40 },
+        { "id": 1023, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1016,
+      "title": {
+        "romaji": "Letters to Hoshino (romaji)",
+        "english": "Letters to Hoshino"
+      },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 90 },
+        { "name": "Coming of Age", "rank": 75 },
+        { "name": "Tragedy", "rank": 60 }
+      ],
+      "averageScore": 88,
+      "popularity": 54600,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/letters-to-hoshino"
+        }
+      ],
+      "recs": [
+        { "id": 1017, "rating": 100 },
+        { "id": 1018, "rating": 90 },
+        { "id": 1019, "rating": 80 },
+        { "id": 1020, "rating": 70 },
+        { "id": 1021, "rating": 60 },
+        { "id": 1022, "rating": 50 },
+        { "id": 1023, "rating": 40 },
+        { "id": 1024, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1017,
+      "title": { "romaji": "Paper Lantern Promise", "english": null },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 89 },
+        { "name": "Coming of Age", "rank": 74 },
+        { "name": "Tragedy", "rank": 59 }
+      ],
+      "averageScore": 69,
+      "popularity": 57700,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1016, "rating": 100 },
+        { "id": 1018, "rating": 90 },
+        { "id": 1019, "rating": 80 },
+        { "id": 1020, "rating": 70 },
+        { "id": 1021, "rating": 60 },
+        { "id": 1022, "rating": 50 },
+        { "id": 1023, "rating": 40 },
+        { "id": 1025, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1018,
+      "title": {
+        "romaji": "Second Spring (romaji)",
+        "english": "Second Spring"
+      },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 88 },
+        { "name": "Coming of Age", "rank": 73 },
+        { "name": "Tragedy", "rank": 58 }
+      ],
+      "averageScore": 80,
+      "popularity": 60800,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE18XQ/second-spring"
+        }
+      ],
+      "recs": [
+        { "id": 1016, "rating": 100 },
+        { "id": 1017, "rating": 90 },
+        { "id": 1019, "rating": 80 },
+        { "id": 1020, "rating": 70 },
+        { "id": 1021, "rating": 60 },
+        { "id": 1022, "rating": 50 },
+        { "id": 1023, "rating": 40 },
+        { "id": 1026, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1019,
+      "title": {
+        "romaji": "The Violinist Next Door (romaji)",
+        "english": "The Violinist Next Door"
+      },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 87 },
+        { "name": "Coming of Age", "rank": 72 },
+        { "name": "Tragedy", "rank": 57 }
+      ],
+      "averageScore": 91,
+      "popularity": 63900,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/the-violinist-next-door"
+        }
+      ],
+      "recs": [
+        { "id": 1016, "rating": 100 },
+        { "id": 1017, "rating": 90 },
+        { "id": 1018, "rating": 80 },
+        { "id": 1020, "rating": 70 },
+        { "id": 1021, "rating": 60 },
+        { "id": 1022, "rating": 50 },
+        { "id": 1023, "rating": 40 },
+        { "id": 1027, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1020,
+      "title": {
+        "romaji": "Rain on Platform Three (romaji)",
+        "english": "Rain on Platform Three"
+      },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 86 },
+        { "name": "Coming of Age", "rank": 71 },
+        { "name": "Tragedy", "rank": 56 }
+      ],
+      "averageScore": 72,
+      "popularity": 67000,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1016, "rating": 100 },
+        { "id": 1017, "rating": 90 },
+        { "id": 1018, "rating": 80 },
+        { "id": 1019, "rating": 70 },
+        { "id": 1021, "rating": 60 },
+        { "id": 1022, "rating": 50 },
+        { "id": 1023, "rating": 40 },
+        { "id": 1028, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1021,
+      "title": { "romaji": "Glass Garden (romaji)", "english": "Glass Garden" },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 85 },
+        { "name": "Coming of Age", "rank": 70 },
+        { "name": "Tragedy", "rank": 55 }
+      ],
+      "averageScore": 83,
+      "popularity": 70100,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE21XQ/glass-garden"
+        }
+      ],
+      "recs": [
+        { "id": 1016, "rating": 100 },
+        { "id": 1017, "rating": 90 },
+        { "id": 1018, "rating": 80 },
+        { "id": 1019, "rating": 70 },
+        { "id": 1020, "rating": 60 },
+        { "id": 1022, "rating": 50 },
+        { "id": 1023, "rating": 40 },
+        { "id": 1029, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1022,
+      "title": {
+        "romaji": "Half a Heartbeat (romaji)",
+        "english": "Half a Heartbeat"
+      },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 84 },
+        { "name": "Coming of Age", "rank": 69 },
+        { "name": "Tragedy", "rank": 54 }
+      ],
+      "averageScore": 64,
+      "popularity": 73200,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/half-a-heartbeat"
+        }
+      ],
+      "recs": [
+        { "id": 1016, "rating": 100 },
+        { "id": 1017, "rating": 90 },
+        { "id": 1018, "rating": 80 },
+        { "id": 1019, "rating": 70 },
+        { "id": 1020, "rating": 60 },
+        { "id": 1021, "rating": 50 },
+        { "id": 1023, "rating": 40 },
+        { "id": 1030, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1023,
+      "title": {
+        "romaji": "Winter Postcards (romaji)",
+        "english": "Winter Postcards"
+      },
+      "genres": ["Romance", "Drama"],
+      "tags": [
+        { "name": "Love Triangle", "rank": 83 },
+        { "name": "Coming of Age", "rank": 68 },
+        { "name": "Tragedy", "rank": 53 }
+      ],
+      "averageScore": 75,
+      "popularity": 76300,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1016, "rating": 100 },
+        { "id": 1017, "rating": 90 },
+        { "id": 1018, "rating": 80 },
+        { "id": 1019, "rating": 70 },
+        { "id": 1020, "rating": 60 },
+        { "id": 1021, "rating": 50 },
+        { "id": 1022, "rating": 40 },
+        { "id": 1031, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1024,
+      "title": { "romaji": "Orbital Decay", "english": null },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 90 },
+        { "name": "Time Manipulation", "rank": 75 },
+        { "name": "Dystopian", "rank": 60 }
+      ],
+      "averageScore": 86,
+      "popularity": 79400,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE24XQ/orbital-decay"
+        }
+      ],
+      "recs": [
+        { "id": 1025, "rating": 100 },
+        { "id": 1026, "rating": 90 },
+        { "id": 1027, "rating": 80 },
+        { "id": 1028, "rating": 70 },
+        { "id": 1029, "rating": 60 },
+        { "id": 1030, "rating": 50 },
+        { "id": 1031, "rating": 40 },
+        { "id": 1032, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1025,
+      "title": {
+        "romaji": "Null Protocol (romaji)",
+        "english": "Null Protocol"
+      },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 89 },
+        { "name": "Time Manipulation", "rank": 74 },
+        { "name": "Dystopian", "rank": 59 }
+      ],
+      "averageScore": 67,
+      "popularity": 82500,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/null-protocol"
+        }
+      ],
+      "recs": [
+        { "id": 1024, "rating": 100 },
+        { "id": 1026, "rating": 90 },
+        { "id": 1027, "rating": 80 },
+        { "id": 1028, "rating": 70 },
+        { "id": 1029, "rating": 60 },
+        { "id": 1030, "rating": 50 },
+        { "id": 1031, "rating": 40 },
+        { "id": 1033, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1026,
+      "title": {
+        "romaji": "The Seventh Signal (romaji)",
+        "english": "The Seventh Signal"
+      },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 88 },
+        { "name": "Time Manipulation", "rank": 73 },
+        { "name": "Dystopian", "rank": 58 }
+      ],
+      "averageScore": 78,
+      "popularity": 85600,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1024, "rating": 100 },
+        { "id": 1025, "rating": 90 },
+        { "id": 1027, "rating": 80 },
+        { "id": 1028, "rating": 70 },
+        { "id": 1029, "rating": 60 },
+        { "id": 1030, "rating": 50 },
+        { "id": 1031, "rating": 40 },
+        { "id": 1034, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1027,
+      "title": {
+        "romaji": "Chrome Lullaby (romaji)",
+        "english": "Chrome Lullaby"
+      },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 87 },
+        { "name": "Time Manipulation", "rank": 72 },
+        { "name": "Dystopian", "rank": 57 }
+      ],
+      "averageScore": 89,
+      "popularity": 88700,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE27XQ/chrome-lullaby"
+        }
+      ],
+      "recs": [
+        { "id": 1024, "rating": 100 },
+        { "id": 1025, "rating": 90 },
+        { "id": 1026, "rating": 80 },
+        { "id": 1028, "rating": 70 },
+        { "id": 1029, "rating": 60 },
+        { "id": 1030, "rating": 50 },
+        { "id": 1031, "rating": 40 },
+        { "id": 1035, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1028,
+      "title": { "romaji": "Deep Field (romaji)", "english": "Deep Field" },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 86 },
+        { "name": "Time Manipulation", "rank": 71 },
+        { "name": "Dystopian", "rank": 56 }
+      ],
+      "averageScore": 70,
+      "popularity": 91800,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/deep-field"
+        }
+      ],
+      "recs": [
+        { "id": 1024, "rating": 100 },
+        { "id": 1025, "rating": 90 },
+        { "id": 1026, "rating": 80 },
+        { "id": 1027, "rating": 70 },
+        { "id": 1029, "rating": 60 },
+        { "id": 1030, "rating": 50 },
+        { "id": 1031, "rating": 40 },
+        { "id": 1036, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1029,
+      "title": { "romaji": "Static Bloom (romaji)", "english": "Static Bloom" },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 85 },
+        { "name": "Time Manipulation", "rank": 70 },
+        { "name": "Dystopian", "rank": 55 }
+      ],
+      "averageScore": 81,
+      "popularity": 94900,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1024, "rating": 100 },
+        { "id": 1025, "rating": 90 },
+        { "id": 1026, "rating": 80 },
+        { "id": 1027, "rating": 70 },
+        { "id": 1028, "rating": 60 },
+        { "id": 1030, "rating": 50 },
+        { "id": 1031, "rating": 40 },
+        { "id": 1037, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1030,
+      "title": {
+        "romaji": "Parallax City (romaji)",
+        "english": "Parallax City"
+      },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 84 },
+        { "name": "Time Manipulation", "rank": 69 },
+        { "name": "Dystopian", "rank": 54 }
+      ],
+      "averageScore": 62,
+      "popularity": 98000,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE30XQ/parallax-city"
+        }
+      ],
+      "recs": [
+        { "id": 1024, "rating": 100 },
+        { "id": 1025, "rating": 90 },
+        { "id": 1026, "rating": 80 },
+        { "id": 1027, "rating": 70 },
+        { "id": 1028, "rating": 60 },
+        { "id": 1029, "rating": 50 },
+        { "id": 1031, "rating": 40 },
+        { "id": 1038, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1031,
+      "title": { "romaji": "Last Uplink", "english": null },
+      "genres": ["Sci-Fi", "Thriller"],
+      "tags": [
+        { "name": "Cyberpunk", "rank": 83 },
+        { "name": "Time Manipulation", "rank": 68 },
+        { "name": "Dystopian", "rank": 53 }
+      ],
+      "averageScore": 73,
+      "popularity": 101100,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/last-uplink"
+        }
+      ],
+      "recs": [
+        { "id": 1024, "rating": 100 },
+        { "id": 1025, "rating": 90 },
+        { "id": 1026, "rating": 80 },
+        { "id": 1027, "rating": 70 },
+        { "id": 1028, "rating": 60 },
+        { "id": 1029, "rating": 50 },
+        { "id": 1030, "rating": 40 },
+        { "id": 1039, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1032,
+      "title": {
+        "romaji": "Moss and Ember (romaji)",
+        "english": "Moss and Ember"
+      },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 90 },
+        { "name": "Isekai", "rank": 75 },
+        { "name": "Dragons", "rank": 60 }
+      ],
+      "averageScore": 84,
+      "popularity": 104200,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1033, "rating": 100 },
+        { "id": 1034, "rating": 90 },
+        { "id": 1035, "rating": 80 },
+        { "id": 1036, "rating": 70 },
+        { "id": 1037, "rating": 60 },
+        { "id": 1038, "rating": 50 },
+        { "id": 1039, "rating": 40 },
+        { "id": 1040, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1033,
+      "title": {
+        "romaji": "The Cartographer of Elsewhere (romaji)",
+        "english": "The Cartographer of Elsewhere"
+      },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 89 },
+        { "name": "Isekai", "rank": 74 },
+        { "name": "Dragons", "rank": 59 }
+      ],
+      "averageScore": 65,
+      "popularity": 107300,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE33XQ/the-cartographer-of-elsewhere"
+        }
+      ],
+      "recs": [
+        { "id": 1032, "rating": 100 },
+        { "id": 1034, "rating": 90 },
+        { "id": 1035, "rating": 80 },
+        { "id": 1036, "rating": 70 },
+        { "id": 1037, "rating": 60 },
+        { "id": 1038, "rating": 50 },
+        { "id": 1039, "rating": 40 },
+        { "id": 1041, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1034,
+      "title": {
+        "romaji": "Reborn as a Lighthouse Keeper (romaji)",
+        "english": "Reborn as a Lighthouse Keeper"
+      },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 88 },
+        { "name": "Isekai", "rank": 73 },
+        { "name": "Dragons", "rank": 58 }
+      ],
+      "averageScore": 76,
+      "popularity": 110400,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/reborn-as-a-lighthouse-keeper"
+        }
+      ],
+      "recs": [
+        { "id": 1032, "rating": 100 },
+        { "id": 1033, "rating": 90 },
+        { "id": 1035, "rating": 80 },
+        { "id": 1036, "rating": 70 },
+        { "id": 1037, "rating": 60 },
+        { "id": 1038, "rating": 50 },
+        { "id": 1039, "rating": 40 },
+        { "id": 1042, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1035,
+      "title": { "romaji": "Wyrmroot (romaji)", "english": "Wyrmroot" },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 87 },
+        { "name": "Isekai", "rank": 72 },
+        { "name": "Dragons", "rank": 57 }
+      ],
+      "averageScore": 87,
+      "popularity": 113500,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1032, "rating": 100 },
+        { "id": 1033, "rating": 90 },
+        { "id": 1034, "rating": 80 },
+        { "id": 1036, "rating": 70 },
+        { "id": 1037, "rating": 60 },
+        { "id": 1038, "rating": 50 },
+        { "id": 1039, "rating": 40 },
+        { "id": 1043, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1036,
+      "title": {
+        "romaji": "Seven Bells of Aldermoor (romaji)",
+        "english": "Seven Bells of Aldermoor"
+      },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 86 },
+        { "name": "Isekai", "rank": 71 },
+        { "name": "Dragons", "rank": 56 }
+      ],
+      "averageScore": 68,
+      "popularity": 116600,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE36XQ/seven-bells-of-aldermoor"
+        }
+      ],
+      "recs": [
+        { "id": 1032, "rating": 100 },
+        { "id": 1033, "rating": 90 },
+        { "id": 1034, "rating": 80 },
+        { "id": 1035, "rating": 70 },
+        { "id": 1037, "rating": 60 },
+        { "id": 1038, "rating": 50 },
+        { "id": 1039, "rating": 40 },
+        { "id": 1044, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1037,
+      "title": {
+        "romaji": "Hollow Crown Road (romaji)",
+        "english": "Hollow Crown Road"
+      },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 85 },
+        { "name": "Isekai", "rank": 70 },
+        { "name": "Dragons", "rank": 55 }
+      ],
+      "averageScore": 79,
+      "popularity": 119700,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/hollow-crown-road"
+        }
+      ],
+      "recs": [
+        { "id": 1032, "rating": 100 },
+        { "id": 1033, "rating": 90 },
+        { "id": 1034, "rating": 80 },
+        { "id": 1035, "rating": 70 },
+        { "id": 1036, "rating": 60 },
+        { "id": 1038, "rating": 50 },
+        { "id": 1039, "rating": 40 },
+        { "id": 1045, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1038,
+      "title": { "romaji": "Spellwright", "english": null },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 84 },
+        { "name": "Isekai", "rank": 69 },
+        { "name": "Dragons", "rank": 54 }
+      ],
+      "averageScore": 90,
+      "popularity": 122800,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1032, "rating": 100 },
+        { "id": 1033, "rating": 90 },
+        { "id": 1034, "rating": 80 },
+        { "id": 1035, "rating": 70 },
+        { "id": 1036, "rating": 60 },
+        { "id": 1037, "rating": 50 },
+        { "id": 1039, "rating": 40 },
+        { "id": 1046, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1039,
+      "title": { "romaji": "Gryphon Post (romaji)", "english": "Gryphon Post" },
+      "genres": ["Fantasy", "Adventure"],
+      "tags": [
+        { "name": "Magic", "rank": 83 },
+        { "name": "Isekai", "rank": 68 },
+        { "name": "Dragons", "rank": 53 }
+      ],
+      "averageScore": 71,
+      "popularity": 125900,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE39XQ/gryphon-post"
+        }
+      ],
+      "recs": [
+        { "id": 1032, "rating": 100 },
+        { "id": 1033, "rating": 90 },
+        { "id": 1034, "rating": 80 },
+        { "id": 1035, "rating": 70 },
+        { "id": 1036, "rating": 60 },
+        { "id": 1037, "rating": 50 },
+        { "id": 1038, "rating": 40 },
+        { "id": 1047, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1040,
+      "title": {
+        "romaji": "Full Court Echo (romaji)",
+        "english": "Full Court Echo"
+      },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 90 },
+        { "name": "Band", "rank": 75 },
+        { "name": "Rivalry", "rank": 60 }
+      ],
+      "averageScore": 82,
+      "popularity": 129000,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/full-court-echo"
+        }
+      ],
+      "recs": [
+        { "id": 1041, "rating": 100 },
+        { "id": 1042, "rating": 90 },
+        { "id": 1043, "rating": 80 },
+        { "id": 1044, "rating": 70 },
+        { "id": 1045, "rating": 60 },
+        { "id": 1046, "rating": 50 },
+        { "id": 1047, "rating": 40 },
+        { "id": 1000, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1041,
+      "title": {
+        "romaji": "Drumline Summer (romaji)",
+        "english": "Drumline Summer"
+      },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 89 },
+        { "name": "Band", "rank": 74 },
+        { "name": "Rivalry", "rank": 59 }
+      ],
+      "averageScore": 63,
+      "popularity": 132100,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1040, "rating": 100 },
+        { "id": 1042, "rating": 90 },
+        { "id": 1043, "rating": 80 },
+        { "id": 1044, "rating": 70 },
+        { "id": 1045, "rating": 60 },
+        { "id": 1046, "rating": 50 },
+        { "id": 1047, "rating": 40 },
+        { "id": 1001, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1042,
+      "title": { "romaji": "Spike Theory (romaji)", "english": "Spike Theory" },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 88 },
+        { "name": "Band", "rank": 73 },
+        { "name": "Rivalry", "rank": 58 }
+      ],
+      "averageScore": 74,
+      "popularity": 135200,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE42XQ/spike-theory"
+        }
+      ],
+      "recs": [
+        { "id": 1040, "rating": 100 },
+        { "id": 1041, "rating": 90 },
+        { "id": 1043, "rating": 80 },
+        { "id": 1044, "rating": 70 },
+        { "id": 1045, "rating": 60 },
+        { "id": 1046, "rating": 50 },
+        { "id": 1047, "rating": 40 },
+        { "id": 1002, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1043,
+      "title": {
+        "romaji": "Encore at Dawn (romaji)",
+        "english": "Encore at Dawn"
+      },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 87 },
+        { "name": "Band", "rank": 72 },
+        { "name": "Rivalry", "rank": 57 }
+      ],
+      "averageScore": 85,
+      "popularity": 138300,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "http://www.crunchyroll.com/encore-at-dawn"
+        }
+      ],
+      "recs": [
+        { "id": 1040, "rating": 100 },
+        { "id": 1041, "rating": 90 },
+        { "id": 1042, "rating": 80 },
+        { "id": 1044, "rating": 70 },
+        { "id": 1045, "rating": 60 },
+        { "id": 1046, "rating": 50 },
+        { "id": 1047, "rating": 40 },
+        { "id": 1003, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1044,
+      "title": { "romaji": "Relay Hearts (romaji)", "english": "Relay Hearts" },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 86 },
+        { "name": "Band", "rank": 71 },
+        { "name": "Rivalry", "rank": 56 }
+      ],
+      "averageScore": 66,
+      "popularity": 141400,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1040, "rating": 100 },
+        { "id": 1041, "rating": 90 },
+        { "id": 1042, "rating": 80 },
+        { "id": 1043, "rating": 70 },
+        { "id": 1045, "rating": 60 },
+        { "id": 1046, "rating": 50 },
+        { "id": 1047, "rating": 40 },
+        { "id": 1004, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1045,
+      "title": { "romaji": "Backbeat Blue", "english": null },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 85 },
+        { "name": "Band", "rank": 70 },
+        { "name": "Rivalry", "rank": 55 }
+      ],
+      "averageScore": 77,
+      "popularity": 144500,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE45XQ/backbeat-blue"
+        }
+      ],
+      "recs": [
+        { "id": 1040, "rating": 100 },
+        { "id": 1041, "rating": 90 },
+        { "id": 1042, "rating": 80 },
+        { "id": 1043, "rating": 70 },
+        { "id": 1044, "rating": 60 },
+        { "id": 1046, "rating": 50 },
+        { "id": 1047, "rating": 40 },
+        { "id": 1005, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1046,
+      "title": { "romaji": "Net Rush (romaji)", "english": "Net Rush" },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 84 },
+        { "name": "Band", "rank": 69 },
+        { "name": "Rivalry", "rank": 54 }
+      ],
+      "averageScore": 88,
+      "popularity": 147600,
+      "externalLinks": [
+        { "site": "Crunchyroll", "url": "http://www.crunchyroll.com/net-rush" }
+      ],
+      "recs": [
+        { "id": 1040, "rating": 100 },
+        { "id": 1041, "rating": 90 },
+        { "id": 1042, "rating": 80 },
+        { "id": 1043, "rating": 70 },
+        { "id": 1044, "rating": 60 },
+        { "id": 1045, "rating": 50 },
+        { "id": 1047, "rating": 40 },
+        { "id": 1006, "rating": 15 }
+      ]
+    },
+    {
+      "id": 1047,
+      "title": { "romaji": "Final Chorus (romaji)", "english": "Final Chorus" },
+      "genres": ["Sports", "Music"],
+      "tags": [
+        { "name": "Volleyball", "rank": 83 },
+        { "name": "Band", "rank": 68 },
+        { "name": "Rivalry", "rank": 53 }
+      ],
+      "averageScore": 69,
+      "popularity": 150700,
+      "externalLinks": [
+        { "site": "Official Site", "url": "https://example.com/" }
+      ],
+      "recs": [
+        { "id": 1040, "rating": 100 },
+        { "id": 1041, "rating": 90 },
+        { "id": 1042, "rating": 80 },
+        { "id": 1043, "rating": 70 },
+        { "id": 1044, "rating": 60 },
+        { "id": 1045, "rating": 50 },
+        { "id": 1046, "rating": 40 },
+        { "id": 1007, "rating": 15 }
+      ]
+    },
+    {
+      "id": 2000,
+      "title": {
+        "romaji": "Blade of the Ninth Sun 2nd Season",
+        "english": "Blade of the Ninth Sun Season 2"
+      },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 89 },
+        { "name": "Swordplay", "rank": 74 },
+        { "name": "Tournament", "rank": 59 }
+      ],
+      "averageScore": 73,
+      "popularity": 8100,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE01XQ/blade-of-the-ninth-sun"
+        }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1002, "rating": 90 },
+        { "id": 1003, "rating": 80 },
+        { "id": 1004, "rating": 70 },
+        { "id": 1005, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1009, "rating": 15 }
+      ]
+    },
+    {
+      "id": 2001,
+      "title": {
+        "romaji": "Crimson Meridian 2nd Season",
+        "english": "Crimson Meridian Season 2"
+      },
+      "genres": ["Action", "Adventure"],
+      "tags": [
+        { "name": "Super Power", "rank": 86 },
+        { "name": "Swordplay", "rank": 71 },
+        { "name": "Tournament", "rank": 56 }
+      ],
+      "averageScore": 76,
+      "popularity": 17400,
+      "externalLinks": [
+        {
+          "site": "Crunchyroll",
+          "url": "https://www.crunchyroll.com/series/GFAKE04XQ/crimson-meridian"
+        }
+      ],
+      "recs": [
+        { "id": 1000, "rating": 100 },
+        { "id": 1001, "rating": 90 },
+        { "id": 1002, "rating": 80 },
+        { "id": 1003, "rating": 70 },
+        { "id": 1005, "rating": 60 },
+        { "id": 1006, "rating": 50 },
+        { "id": 1007, "rating": 40 },
+        { "id": 1012, "rating": 15 }
+      ]
+    },
+    {
+      "id": 9000,
+      "title": {
+        "romaji": "Kono Sakuhin wa Haishin Sareteimasen",
+        "english": "Not Streaming Here"
+      },
+      "genres": ["Action"],
+      "tags": [{ "name": "Super Power", "rank": 95 }],
+      "averageScore": 99,
+      "popularity": 900000,
+      "externalLinks": [],
+      "recs": []
+    }
+  ]
+}
