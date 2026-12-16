@@ -224,12 +224,14 @@ async function post(
     const response = await fetch(ANILIST.url, {
       method: "POST",
       credentials: "omit",
+      signal: deps.signal ?? null,
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
       body: JSON.stringify({ query, variables }),
     });
+    deps.signal?.throwIfAborted();
     if (response.status === TOO_MANY_REQUESTS) {
       if (attempt >= ANILIST.retries) {
         throw new Error("AniList rate limit did not clear");

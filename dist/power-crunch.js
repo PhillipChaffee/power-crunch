@@ -139,12 +139,14 @@ async function post(deps, query, variables) {
         const response = await fetch(ANILIST.url, {
             method: "POST",
             credentials: "omit",
+            signal: deps.signal ?? null,
             headers: {
                 "Content-Type": "application/json",
                 Accept: "application/json",
             },
             body: JSON.stringify({ query, variables }),
         });
+        deps.signal?.throwIfAborted();
         if (response.status === TOO_MANY_REQUESTS) {
             if (attempt >= ANILIST.retries) {
                 throw new Error("AniList rate limit did not clear");
@@ -445,6 +447,7 @@ async function login(link) {
     const response = await link.fetch(`${link.origin}/auth/v1/token`, {
         method: "POST",
         credentials: "include",
+        signal: link.signal ?? null,
         headers: {
             Authorization: `Basic ${btoa(`${link.clientId || FALLBACK_CLIENT_ID}:`)}`,
             "Content-Type": "application/x-www-form-urlencoded",
@@ -466,27 +469,49 @@ async function login(link) {
         expiresAt: link.now() + lifetimeMs - REQUESTS.tokenMarginMs,
     };
 }
+async function waitForTurn(link) {
+    do {
+        const pause = link.retryAt - link.now();
+        link.retryAt = 0;
+        if (pause > 0)
+            await link.sleep(pause);
+        const spacing = link.nextStart === undefined
+            ? REQUESTS.spacingMs
+            : Math.max(0, link.nextStart - link.now());
+        await link.sleep(spacing);
+        if (link.retryAt > link.now())
+            continue;
+        if (link.now() >= sessionOf(link).expiresAt)
+            await login(link);
+    } while (link.retryAt > link.now());
+    link.nextStart = link.now() + REQUESTS.spacingMs;
+}
 async function get(link, path, params) {
-    if (link.now() >= sessionOf(link).expiresAt)
-        await login(link);
     const query = new URLSearchParams([
         ...Object.entries(params).map(([name, value]) => [name, String(value)]),
         ["locale", REQUESTS.locale],
     ]);
     const url = `${link.origin}${path}?${query.toString()}`;
     for (let attempt = 0;; attempt += 1) {
-        await link.sleep(REQUESTS.spacingMs);
+        link.turn = link.turn.then(() => waitForTurn(link));
+        await link.turn;
         const response = await link.fetch(url, {
             method: "GET",
+            signal: link.signal ?? null,
             headers: { Authorization: `Bearer ${sessionOf(link).token}` },
         });
+        link.signal?.throwIfAborted();
         if (response.ok)
             return (await response.json());
-        if (response.status !== TOO_MANY_REQUESTS || attempt >= REQUESTS.retries) {
-            const detail = (await response.text().catch(() => "")).slice(0, REQUESTS.errorDetailLength);
-            throw new Refused(`Crunchyroll answered ${String(response.status)} for ${path}${detail && `: ${detail}`}`);
+        if (response.status === TOO_MANY_REQUESTS) {
+            const wait = retryAfterMs(response) ||
+                REQUESTS.backoffMs * BACKOFF_FACTOR ** attempt;
+            link.retryAt = Math.max(link.retryAt, link.now() + wait);
+            if (attempt < REQUESTS.retries)
+                continue;
         }
-        await link.sleep(retryAfterMs(response) || REQUESTS.backoffMs * BACKOFF_FACTOR ** attempt);
+        const detail = (await response.text().catch(() => "")).slice(0, REQUESTS.errorDetailLength);
+        throw new Refused(`Crunchyroll answered ${String(response.status)} for ${path}${detail && `: ${detail}`}`);
     }
 }
 async function readPages(link, request) {
@@ -612,7 +637,14 @@ async function readSimilar(link, seriesId) {
 }
 function createCrunchyroll(deps) {
     const { now = () => Date.now(), origin = "" } = deps;
-    const link = { ...deps, now, origin, session: undefined };
+    const link = {
+        ...deps,
+        now,
+        origin,
+        session: undefined,
+        turn: Promise.resolve(),
+        retryAt: 0,
+    };
     return {
         login: () => login(link),
         watchlist: () => readWatchlist(link),
@@ -1043,6 +1075,7 @@ function createOverlay(page, options) {
 
 // ---- main ----
 const CRUNCHYROLL_HOST = /(^|\.)crunchyroll\.com$/;
+const SIMILAR_WORKERS = 3;
 const SEED_LIMIT = { anilist: 150, similar: 30 };
 const ANILIST_ROUND = 30;
 const HISTORY_PREF = "powerCrunchPref:useHistory";
@@ -1075,12 +1108,21 @@ function showLast(ui, cache, useHistory) {
     };
 }
 async function fromSimilar(run, lists, seeds) {
-    const similar = new Map();
     const similarSeeds = seeds.slice(0, SEED_LIMIT.similar);
-    for (const [i, seed] of similarSeeds.entries()) {
-        run.ui.setProgress("Reading similar series from Crunchyroll", similarSeeds.length - i);
-        similar.set(seed.id, await lists.crunchyroll.similar(seed.id));
-    }
+    const similar = new Map(similarSeeds.map(({ id }) => [id, []]));
+    const pending = similar.keys();
+    let remaining = similar.size;
+    const step = "Reading similar series from Crunchyroll";
+    run.ui.setProgress(step, remaining);
+    const worker = async () => {
+        for (const id of pending) {
+            similar.set(id, await lists.crunchyroll.similar(id));
+            remaining -= 1;
+            if (remaining)
+                run.ui.setProgress(step, remaining);
+        }
+    };
+    await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
     return candidatesFromSimilar(similar, lists.catalog);
 }
 async function rank(run, lists) {
@@ -1147,15 +1189,18 @@ async function load(run) {
     });
     ui.setProgress("Signing in with your Crunchyroll session", null);
     await crunchyroll.login();
-    const watchlist = await crunchyroll.watchlist();
-    const history = await crunchyroll.history().catch((error) => {
-        if (error instanceof Closed)
-            throw error;
-        ui.showNotice(NOTICES.historyFailed(error));
-        return [];
-    });
+    const [watchlist, history, series] = await Promise.all([
+        crunchyroll.watchlist(),
+        crunchyroll.history().catch((error) => {
+            if (deps.signal?.aborted)
+                throw error;
+            ui.showNotice(NOTICES.historyFailed(error));
+            return [];
+        }),
+        crunchyroll.catalog(),
+    ]);
     const watched = new Set(history.map((row) => row.seriesId));
-    const catalog = indexCatalog(await crunchyroll.catalog());
+    const catalog = indexCatalog(series);
     const seen = deriveSeen({
         history: useHistory ? history : [],
         watchlist,
@@ -1168,10 +1213,10 @@ async function load(run) {
     }
     await rank(run, { crunchyroll, seen, watched, catalog });
 }
-function sleeper(win, state) {
+function sleeper(win, signal) {
     return (ms) => new Promise((resolve, reject) => {
         win.setTimeout(() => {
-            if (state.closed)
+            if (signal.aborted)
                 reject(new Closed());
             else
                 resolve();
@@ -1184,7 +1229,9 @@ function start(win) {
         open.dispatchEvent(new win.Event(CLOSE_EVENT));
         return;
     }
-    const state = { closed: false };
+    const controller = CRUNCHYROLL_HOST.test(win.location.hostname)
+        ? new AbortController()
+        : null;
     const cache = createCache(win.localStorage);
     const restart = () => {
         ui.close();
@@ -1198,14 +1245,14 @@ function start(win) {
             restart();
         },
         onClose: () => {
-            state.closed = true;
+            controller?.abort(new Closed());
         },
         onRefresh: () => {
             cache.clear();
             restart();
         },
     });
-    if (!CRUNCHYROLL_HOST.test(win.location.hostname)) {
+    if (!controller) {
         ui.showNotice(NOTICES.wrongSite, {
             href: "https://www.crunchyroll.com/",
             label: "Open Crunchyroll",
@@ -1213,23 +1260,25 @@ function start(win) {
         return;
     }
     const publish = showLast(ui, cache, useHistory);
+    const { signal } = controller;
     const deps = {
         fetch: win.fetch.bind(win),
-        sleep: sleeper(win, state),
+        signal,
+        sleep: sleeper(win, signal),
         cache,
         progress: ui.setProgress,
     };
     void load({ win, ui, deps, useHistory, publish })
         .catch((error) => {
-        if (error instanceof Closed)
+        if (signal.aborted)
             return;
+        controller.abort(new Closed());
         ui.showNotice(error instanceof NotLoggedIn
             ? NOTICES.loggedOut
             : NOTICES.failed(error));
     })
         .finally(() => {
-        if (!state.closed)
-            ui.setProgress(null);
+        ui.setProgress(null);
     });
 }
 

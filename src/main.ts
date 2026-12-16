@@ -29,8 +29,9 @@ import {
 } from "./ui";
 
 const CRUNCHYROLL_HOST = /(^|\.)crunchyroll\.com$/;
+const SIMILAR_WORKERS = 3;
 const SEED_LIMIT = { anilist: 150, similar: 30 };
-// AniList charges one rate-limit unit for each title search and allows 30 each minute.
+// Publish a first round before asking AniList about lower-priority seeds.
 const ANILIST_ROUND = 30;
 const HISTORY_PREF = "powerCrunchPref:useHistory";
 const LAST_RESULT_DAYS = 30;
@@ -127,15 +128,23 @@ async function fromSimilar(
   lists: Lists,
   seeds: SeenSeries[],
 ): Promise<CandidateSource> {
-  const similar = new Map<string, string[]>();
   const similarSeeds = seeds.slice(0, SEED_LIMIT.similar);
-  for (const [i, seed] of similarSeeds.entries()) {
-    run.ui.setProgress(
-      "Reading similar series from Crunchyroll",
-      similarSeeds.length - i,
-    );
-    similar.set(seed.id, await lists.crunchyroll.similar(seed.id));
-  }
+  // Map insertion order breaks ties in ranking, so reserve each seed's place before any response arrives.
+  const similar = new Map<string, string[]>(
+    similarSeeds.map(({ id }) => [id, []]),
+  );
+  const pending = similar.keys();
+  let remaining = similar.size;
+  const step = "Reading similar series from Crunchyroll";
+  run.ui.setProgress(step, remaining);
+  const worker = async (): Promise<void> => {
+    for (const id of pending) {
+      similar.set(id, await lists.crunchyroll.similar(id));
+      remaining -= 1;
+      if (remaining) run.ui.setProgress(step, remaining);
+    }
+  };
+  await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
   return candidatesFromSimilar(similar, lists.catalog);
 }
 
@@ -216,14 +225,17 @@ async function load(run: Run): Promise<void> {
   ui.setProgress("Signing in with your Crunchyroll session", null);
   await crunchyroll.login();
 
-  const watchlist = await crunchyroll.watchlist();
-  const history = await crunchyroll.history().catch((error: unknown) => {
-    if (error instanceof Closed) throw error;
-    ui.showNotice(NOTICES.historyFailed(error));
-    return [];
-  });
+  const [watchlist, history, series] = await Promise.all([
+    crunchyroll.watchlist(),
+    crunchyroll.history().catch((error: unknown) => {
+      if (deps.signal?.aborted) throw error;
+      ui.showNotice(NOTICES.historyFailed(error));
+      return [];
+    }),
+    crunchyroll.catalog(),
+  ]);
   const watched = new Set(history.map((row) => row.seriesId));
-  const catalog = indexCatalog(await crunchyroll.catalog());
+  const catalog = indexCatalog(series);
   const seen = deriveSeen({
     history: useHistory ? history : [],
     watchlist,
@@ -240,18 +252,14 @@ async function load(run: Run): Promise<void> {
 /**
  * Makes the wait that spaces requests apart.
  * @param win - Supplies the timer.
- * @param state - Checked when a wait ends. A closed dashboard turns the wait into a rejection, which stops the run.
- * @param state.closed - True after the dashboard closed.
+ * @param signal - Stops queued reads after the dashboard closes or a required read fails.
  * @returns A function that waits for a number of milliseconds.
  */
-function sleeper(
-  win: PageWindow,
-  state: { closed: boolean },
-): ClientDeps["sleep"] {
+function sleeper(win: PageWindow, signal: AbortSignal): ClientDeps["sleep"] {
   return (ms) =>
     new Promise((resolve, reject) => {
       win.setTimeout(() => {
-        if (state.closed) reject(new Closed());
+        if (signal.aborted) reject(new Closed());
         else resolve();
       }, ms);
     });
@@ -259,7 +267,7 @@ function sleeper(
 
 /**
  * Runs the bookmark: opens the dashboard and starts loading, or closes a dashboard that is already open.
- * Closing stops the run at its next wait, so a closed dashboard sends no further request.
+ * Closing cancels outstanding requests and stops queued reads.
  * @param win - The window of the page that the bookmark was clicked on.
  */
 export function start(win: PageWindow): void {
@@ -269,7 +277,9 @@ export function start(win: PageWindow): void {
     return;
   }
 
-  const state = { closed: false };
+  const controller = CRUNCHYROLL_HOST.test(win.location.hostname)
+    ? new AbortController()
+    : null;
   const cache = createCache(win.localStorage);
   const restart = (): void => {
     ui.close();
@@ -283,7 +293,7 @@ export function start(win: PageWindow): void {
       restart();
     },
     onClose: () => {
-      state.closed = true;
+      controller?.abort(new Closed());
     },
     onRefresh: () => {
       cache.clear();
@@ -291,7 +301,7 @@ export function start(win: PageWindow): void {
     },
   });
 
-  if (!CRUNCHYROLL_HOST.test(win.location.hostname)) {
+  if (!controller) {
     ui.showNotice(NOTICES.wrongSite, {
       href: "https://www.crunchyroll.com/",
       label: "Open Crunchyroll",
@@ -300,15 +310,18 @@ export function start(win: PageWindow): void {
   }
 
   const publish = showLast(ui, cache, useHistory);
-  const deps = {
+  const { signal } = controller;
+  const deps: ClientDeps = {
     fetch: win.fetch.bind(win),
-    sleep: sleeper(win, state),
+    signal,
+    sleep: sleeper(win, signal),
     cache,
     progress: ui.setProgress,
   };
   void load({ win, ui, deps, useHistory, publish })
     .catch((error: unknown) => {
-      if (error instanceof Closed) return;
+      if (signal.aborted) return;
+      controller.abort(new Closed());
       ui.showNotice(
         error instanceof NotLoggedIn
           ? NOTICES.loggedOut
@@ -316,6 +329,6 @@ export function start(win: PageWindow): void {
       );
     })
     .finally(() => {
-      if (!state.closed) ui.setProgress(null);
+      ui.setProgress(null);
     });
 }

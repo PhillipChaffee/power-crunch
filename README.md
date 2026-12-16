@@ -26,7 +26,9 @@ The checkbox is "Use watch history for recommendations". If it is off, only your
 
 The "Refresh data" button discards the cache and reads everything again.
 
-The first run takes the longest, because AniList allows 30 title searches each minute. The list improves in rounds of 30 series. Later runs use the cache and finish in seconds.
+After sign-in, Power Crunch reads the watchlist, history, and catalog together. It reads each list one page at a time. Up to three Crunchyroll reads can overlap, with at least 300 ms between starts. If Crunchyroll asks it to slow down, all queued reads wait. The same limits apply when Power Crunch looks up similar series.
+
+The first run takes the longest. [AniList limits requests and short bursts](https://anilist.gitbook.io/anilist-apiv2-docs/docs/guide/rate-limiting), so Power Crunch sends one batch at a time and updates the picks after each round of up to 30 series. Later runs use the cache.
 
 ## What it reads and sends
 

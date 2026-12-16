@@ -168,12 +168,19 @@ async function readSimilar(link: Link, seriesId: string): Promise<string[]> {
 
 /**
  * Creates the Crunchyroll client. It reads lists and the catalog, and it never changes the account.
- * @param deps - The page services. Requests run one at a time, 300 ms apart.
+ * @param deps - The page services. Content requests can overlap, with starts at least 300 ms apart.
  * @returns The client.
  */
 export function createCrunchyroll(deps: CrunchyrollDeps): Crunchyroll {
   const { now = () => Date.now(), origin = "" } = deps;
-  const link: Link = { ...deps, now, origin, session: undefined };
+  const link: Link = {
+    ...deps,
+    now,
+    origin,
+    session: undefined,
+    turn: Promise.resolve(),
+    retryAt: 0,
+  };
   return {
     login: () => login(link),
     watchlist: () => readWatchlist(link),

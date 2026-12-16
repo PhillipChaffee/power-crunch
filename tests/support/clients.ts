@@ -39,7 +39,7 @@ interface Bench {
  * @param options - The scenario.
  * @returns The services for the client, and the records that a test asserts on.
  */
-function bench(options: ClientOptions): Bench & { deps: Required<ClientDeps> } {
+function bench(options: ClientOptions): Bench & { deps: ClientDeps } {
   const { fixtures = loadFixtures(), clock = { now: 0 } } = options;
   const { wrapFetch = (f: Fetch) => f } = options;
   const backend = createFakeBackend(fixtures, options.backendOptions);

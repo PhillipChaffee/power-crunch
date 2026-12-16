@@ -6,6 +6,8 @@ export const TOO_MANY_REQUESTS = 429;
 /** What a client needs from the page to send spaced, cancellable requests. */
 export interface ClientDeps {
   fetch: (url: string, init: RequestInit) => Promise<Response>;
+  /** Cancels pending fetches when the dashboard closes or a required read fails. */
+  signal?: AbortSignal;
   /** Rejects when the dashboard closes, which stops the run. */
   sleep: (ms: number) => Promise<void>;
   cache: Cache;
