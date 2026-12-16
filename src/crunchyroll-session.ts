@@ -36,7 +36,14 @@ interface Session {
   expiresAt: number;
 }
 
-export type Link = Required<CrunchyrollDeps> & { session: Session | undefined };
+export type Link = CrunchyrollDeps & {
+  now: () => number;
+  origin: string;
+  session: Session | undefined;
+  turn: Promise<void>;
+  nextStart?: number;
+  retryAt: number;
+};
 
 export interface PageBody<Row> {
   data?: Row[];
@@ -79,6 +86,7 @@ export async function login(link: Link): Promise<void> {
   const response = await link.fetch(`${link.origin}/auth/v1/token`, {
     method: "POST",
     credentials: "include",
+    signal: link.signal ?? null,
     headers: {
       Authorization: `Basic ${btoa(`${link.clientId || FALLBACK_CLIENT_ID}:`)}`,
       "Content-Type": "application/x-www-form-urlencoded",
@@ -107,6 +115,27 @@ export async function login(link: Link): Promise<void> {
 }
 
 /**
+ * Serializes only the start of each GET. A previous response can arrive during
+ * the wait and extend the cooldown for the whole client.
+ * @param link - The shared queue also lets one request renew the token for all readers.
+ */
+async function waitForTurn(link: Link): Promise<void> {
+  do {
+    const pause = link.retryAt - link.now();
+    link.retryAt = 0;
+    if (pause > 0) await link.sleep(pause);
+    const spacing =
+      link.nextStart === undefined
+        ? REQUESTS.spacingMs
+        : Math.max(0, link.nextStart - link.now());
+    await link.sleep(spacing);
+    if (link.retryAt > link.now()) continue;
+    if (link.now() >= sessionOf(link).expiresAt) await login(link);
+  } while (link.retryAt > link.now());
+  link.nextStart = link.now() + REQUESTS.spacingMs;
+}
+
+/**
  * Makes every content request. It always uses GET, so the client cannot change the account.
  * @param link - The client state. An expired token is renewed first.
  * @param path - The path below the Crunchyroll origin.
@@ -119,30 +148,34 @@ export async function get(
   path: string,
   params: Params,
 ): Promise<unknown> {
-  if (link.now() >= sessionOf(link).expiresAt) await login(link);
   const query = new URLSearchParams([
     ...Object.entries(params).map(([name, value]) => [name, String(value)]),
     ["locale", REQUESTS.locale],
   ]);
   const url = `${link.origin}${path}?${query.toString()}`;
   for (let attempt = 0; ; attempt += 1) {
-    await link.sleep(REQUESTS.spacingMs);
+    link.turn = link.turn.then(() => waitForTurn(link));
+    await link.turn;
     const response = await link.fetch(url, {
       method: "GET",
+      signal: link.signal ?? null,
       headers: { Authorization: `Bearer ${sessionOf(link).token}` },
     });
+    link.signal?.throwIfAborted();
     if (response.ok) return (await response.json()) as unknown;
-    if (response.status !== TOO_MANY_REQUESTS || attempt >= REQUESTS.retries) {
-      const detail = (await response.text().catch(() => "")).slice(
-        0,
-        REQUESTS.errorDetailLength,
-      );
-      throw new Refused(
-        `Crunchyroll answered ${String(response.status)} for ${path}${detail && `: ${detail}`}`,
-      );
+    if (response.status === TOO_MANY_REQUESTS) {
+      const wait =
+        retryAfterMs(response) ||
+        REQUESTS.backoffMs * BACKOFF_FACTOR ** attempt;
+      link.retryAt = Math.max(link.retryAt, link.now() + wait);
+      if (attempt < REQUESTS.retries) continue;
     }
-    await link.sleep(
-      retryAfterMs(response) || REQUESTS.backoffMs * BACKOFF_FACTOR ** attempt,
+    const detail = (await response.text().catch(() => "")).slice(
+      0,
+      REQUESTS.errorDetailLength,
+    );
+    throw new Refused(
+      `Crunchyroll answered ${String(response.status)} for ${path}${detail && `: ${detail}`}`,
     );
   }
 }
