@@ -1,19 +1,10 @@
 import { STAR_COUNT } from "./catalog";
 import type { Recommendation } from "./recommend";
 import type { Status } from "./seen";
+import type { Settings } from "./settings";
 
 export const HOST_ID = "power-crunch-host";
 export const CLOSE_EVENT = "power-crunch:close";
-
-/** The data source behind the picks. */
-export type Mode = "anilist" | "crunchyroll-only";
-
-const MODE_TEXT: Record<Mode, string> = {
-  anilist:
-    "Engine: AniList crowd recommendations, ranked with your tag profile.",
-  "crunchyroll-only":
-    'Engine: Crunchyroll only. This page could not reach AniList, so the picks come from Crunchyroll "similar series" lists and categories.',
-};
 
 const STARS = "★★★★★";
 const PERCENT = 100;
@@ -43,10 +34,15 @@ a { color: #ff9a57; }
 .rating { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #dadada; }
 .stars { position: relative; display: inline-block; color: #3a3a42; letter-spacing: 1px; }
 .stars .lit { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: #ffb400; }
+.settings {
+  display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px;
+  background: #141519; border-radius: 6px;
+}
+.group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.label { color: #a0a0a0; }
 .toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
-.mode, .progress, .notice, .summary { margin: 0 0 10px; }
-.mode { color: #a0a0a0; }
-.mode[data-mode="crunchyroll-only"] { color: #ffd166; }
+.status, .progress, .notice, .summary { margin: 0 0 10px; }
+.status { color: #ffd166; }
 .progress { color: #2abdbb; }
 .notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
 .summary { color: #dadada; }
@@ -75,8 +71,9 @@ export interface OverlayOptions {
   /** Runs after the dashboard left the page, by button, by Escape, or by a second click on the bookmark. */
   onClose: () => void;
   onRefresh: () => void;
-  onToggleHistory: (checked: boolean) => void;
-  useHistory: boolean;
+  /** Runs when the user changes a checkbox of the settings row. */
+  onToggle: (setting: keyof Settings, checked: boolean) => void;
+  settings: Settings;
 }
 
 /** The handle that the run uses to fill the dashboard. */
@@ -84,7 +81,8 @@ export interface Overlay {
   close: () => void;
   /** A null step hides the progress line. A null count shows the step with no number. */
   setProgress: (step: string | null, remaining?: number | null) => void;
-  setMode: (name: Mode) => void;
+  /** Shows one line above the progress line. Null hides it. */
+  setStatus: (text: string | null) => void;
   setSummary: (summary: {
     counts: Record<Status, number>;
     topTags: string[];
@@ -188,23 +186,56 @@ function card(h: Build, recommendation: Recommendation): HTMLElement {
 }
 
 /**
+ * Draws the settings row: the two source checkboxes as one group, then the watch history checkbox.
+ * @param h - The element factory.
+ * @param options - Supplies the first state of each checkbox and the handler that a change is reported to.
+ * @returns The row, with a listener on each checkbox.
+ */
+function settingsRow(
+  h: Build,
+  options: Pick<OverlayOptions, "settings" | "onToggle">,
+): HTMLElement {
+  const toggle = (setting: keyof Settings, text: string): HTMLElement => {
+    const box = h("input", {
+      type: "checkbox",
+      checked: options.settings[setting],
+    });
+    box.addEventListener("change", () => {
+      options.onToggle(setting, box.checked);
+    });
+    return h("label", { className: "toggle" }, [box, text]);
+  };
+  return h("div", { className: "settings" }, [
+    h("span", { className: "group", role: "group", ariaLabel: "Sources" }, [
+      h("span", {
+        className: "label",
+        ariaHidden: "true",
+        textContent: "Sources",
+      }),
+      toggle("anilist", "AniList"),
+      toggle("crunchyroll", "Crunchyroll"),
+    ]),
+    toggle("useHistory", "Use watch history for recommendations"),
+  ]);
+}
+
+/**
  * Creates the elements of the dashboard, not yet attached to the page.
  * @param h - The element factory.
- * @param useHistory - The first state of the watch history checkbox.
+ * @param settings - The settings row.
  * @returns The elements that change later, and `overlay`, the root that holds them all.
  */
 function buildParts(
   h: Build,
-  useHistory: boolean,
+  settings: HTMLElement,
 ): Record<
-  "mode" | "progress" | "notice" | "summary" | "grid" | "overlay",
+  "status" | "progress" | "notice" | "summary" | "grid" | "overlay",
   HTMLElement
 > & {
   refreshButton: HTMLButtonElement;
   closeButton: HTMLButtonElement;
-  historyBox: HTMLInputElement;
 } {
-  const mode = h("p", { className: "mode", hidden: true });
+  const status = h("p", { className: "status", hidden: true });
   const progress = h("p", { className: "progress", hidden: true });
   const notice = h("p", { className: "notice", hidden: true });
   const summary = h("p", { className: "summary", hidden: true });
@@ -214,26 +245,21 @@ function buildParts(
     textContent: "Refresh data",
   });
   const closeButton = h("button", { type: "button", textContent: "Close" });
-  const historyBox = h("input", { type: "checkbox", checked: useHistory });
-  const historyToggle = h("label", { className: "toggle" }, [
-    historyBox,
-    "Use watch history for recommendations",
-  ]);
   const overlay = h("div", { className: "overlay" }, [
     h("header", {}, [
       h("h1", { textContent: "Power Crunch" }),
-      historyToggle,
       refreshButton,
       closeButton,
     ]),
-    mode,
+    settings,
+    status,
     progress,
     notice,
     summary,
     grid,
   ]);
   return {
-    mode,
+    status,
     progress,
     notice,
     summary,
@@ -241,7 +267,6 @@ function buildParts(
     overlay,
     refreshButton,
     closeButton,
-    historyBox,
   };
 }
 
@@ -269,7 +294,7 @@ function createHost(
 /**
  * Opens the dashboard on top of the page.
  * @param page - The page to draw on. The host element also closes the dashboard when it receives `CLOSE_EVENT`.
- * @param options - The first checkbox state and the event handlers.
+ * @param options - The first state of the checkboxes and the event handlers.
  * @returns The handle that fills and closes the dashboard.
  */
 export function createOverlay(
@@ -278,7 +303,7 @@ export function createOverlay(
 ): Overlay {
   const doc = page.document;
   const h = builder(doc);
-  const parts = buildParts(h, options.useHistory);
+  const parts = buildParts(h, settingsRow(h, options));
   const host = createHost(page, h, parts.overlay);
 
   const onKey = (event: KeyboardEvent): void => {
@@ -291,9 +316,6 @@ export function createOverlay(
   };
 
   parts.refreshButton.addEventListener("click", options.onRefresh);
-  parts.historyBox.addEventListener("change", () => {
-    options.onToggleHistory(parts.historyBox.checked);
-  });
   parts.closeButton.addEventListener("click", close);
   host.addEventListener(CLOSE_EVENT, close);
   doc.addEventListener("keydown", onKey);
@@ -306,9 +328,8 @@ export function createOverlay(
         remaining == null ? "" : ` ${String(remaining)} requests left`;
       show(parts.progress, step && `${step}…${count}`);
     },
-    setMode(name) {
-      show(parts.mode, MODE_TEXT[name]);
-      parts.mode.dataset["mode"] = name;
+    setStatus(text) {
+      show(parts.status, text);
     },
     setSummary({ counts, topTags }) {
       const statusText = STATUS_LABELS.filter(([status]) => counts[status]).map(

@@ -52,6 +52,8 @@ export function dashboard(page: Pick<PageWindow, "document">): {
   root: () => ShadowRoot;
   text: (selector: string) => string | null;
   all: (selector: string) => HTMLElement[];
+  /** Finds a checkbox of the settings row by the text of its label. */
+  checkbox: (label: string) => HTMLInputElement;
   cardTitles: () => (string | null)[];
 } {
   const root = (): ShadowRoot => {
@@ -66,6 +68,13 @@ export function dashboard(page: Pick<PageWindow, "document">): {
     isOpen: () => page.document.getElementById(HOST_ID) !== null,
     root,
     all,
+    checkbox: (label) => {
+      const box = all(".settings .toggle")
+        .find((toggle) => toggle.textContent === label)
+        ?.querySelector("input");
+      if (!box) throw new Error(`No checkbox is labelled ${label}`);
+      return box;
+    },
     text: (selector) => {
       const element = root().querySelector<HTMLElement>(selector);
       return element && !element.hidden ? element.textContent : null;

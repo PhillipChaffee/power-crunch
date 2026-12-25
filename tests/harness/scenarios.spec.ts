@@ -17,6 +17,13 @@ const SEEN_TITLES = [
   "Orbital Decay",
   "Moss and Ember",
 ];
+const LABELS = {
+  anilist: "AniList",
+  crunchyroll: "Crunchyroll",
+  history: "Use watch history for recommendations",
+};
+const SEEDS_WITH_HISTORY = 8;
+const SIMILAR_PATH = "/similar_to/";
 const TOKEN_REQUEST = "POST /auth/v1/token";
 const TOKEN_PATH = "/auth/v1/token";
 
@@ -117,6 +124,15 @@ function expectCards(report: Report): void {
     "Completed 4 · Watching 2 · Planned 2 · Dropped 1",
   );
   expect(report.buttons).toStrictEqual(["Refresh data", "Close"]);
+  // The header holds the title and the buttons. Every checkbox is in the settings row.
+  expect(report.header).toStrictEqual([
+    "Power Crunch",
+    "Refresh data",
+    "Close",
+  ]);
+  expect([...report.checked, ...report.unchecked].sort()).toStrictEqual(
+    Object.values(LABELS).sort(),
+  );
   // The styles come from one adopted sheet.
   expect([report.injectedStyleOrScript, report.styleSheets]).toStrictEqual([
     0, 1,
@@ -128,13 +144,15 @@ function expectCards(report: Report): void {
   expect(report.notice).toBeNull();
 }
 
-test("anilist: crowd recommendations with the watch history", async () => {
-  const report = await visit("anilist", "?history=up");
+test("both-sources: AniList and Crunchyroll together, with the watch history", async () => {
+  const report = await visit("both-sources", "?history=up");
   expectReadOnly(report.requests);
   expectCards(report);
-  expect(report.mode).toBe("anilist");
+  expect(report.checked).toStrictEqual(Object.values(LABELS));
+  expect(report.status).toBeNull();
   expect(toAnilist(report.requests).length).toBeGreaterThan(0);
-  expect(to(report.requests, "/similar_to/")).toStrictEqual([]);
+  // One similar list for each seed.
+  expect(to(report.requests, SIMILAR_PATH)).toHaveLength(SEEDS_WITH_HISTORY);
   expect(titles(report)).not.toContain("Not Streaming Here");
   expect(titles(report)).not.toContain("Final Chorus");
   // Two AniList seasons make one card.
@@ -145,19 +163,84 @@ test("anilist: crowd recommendations with the watch history", async () => {
   expect(report.cachedKeys).toBeGreaterThan(5);
 });
 
-test("fallback-anilist-blocked: Crunchyroll only when AniList is blocked", async () => {
-  const report = await visit(
-    "fallback-anilist-blocked",
-    "?history=up&anilist=down",
-  );
+test("anilist-only: no similar list is read", async () => {
+  const report = await visit("anilist-only", "?history=up&off=crunchyroll");
   expectReadOnly(report.requests);
   expectCards(report);
-  expect(report.mode).toBe("crunchyroll-only");
-  expect(report.modeText).toMatch(/could not reach AniList/);
+  expect(report.unchecked).toStrictEqual([LABELS.crunchyroll]);
+  expect(report.status).toBeNull();
+  expect(toAnilist(report.requests).length).toBeGreaterThan(0);
+  expect(to(report.requests, SIMILAR_PATH)).toStrictEqual([]);
+});
+
+test("crunchyroll-only: nothing is sent to AniList", async () => {
+  const report = await visit("crunchyroll-only", "?history=up&off=anilist");
+  expectReadOnly(report.requests);
+  expectCards(report);
+  expect(report.unchecked).toStrictEqual([LABELS.anilist]);
+  expect(report.status).toBeNull();
+  expect(toAnilist(report.requests)).toStrictEqual([]);
+  expect(to(report.requests, SIMILAR_PATH)).toHaveLength(SEEDS_WITH_HISTORY);
+});
+
+test("anilist-unreachable: Crunchyroll carries on, and the dashboard says so", async () => {
+  const report = await visit("anilist-unreachable", "?history=up&anilist=down");
+  expectReadOnly(report.requests);
+  expectCards(report);
+  expect(report.checked).toStrictEqual(Object.values(LABELS));
+  expect(report.status).toBe(
+    "This page could not reach AniList, so the picks come from Crunchyroll only.",
+  );
   // One failed AniList attempt, then no more.
   expect(toAnilist(report.requests)).toHaveLength(1);
-  // One similar list for each seed.
-  expect(to(report.requests, "/similar_to/")).toHaveLength(8);
+  expect(to(report.requests, SIMILAR_PATH)).toHaveLength(SEEDS_WITH_HISTORY);
+});
+
+test("anilist-only-unreachable: a notice and no picks", async () => {
+  const report = await visit(
+    "anilist-only-unreachable",
+    "?history=up&off=crunchyroll&anilist=down",
+  );
+  expectReadOnly(report.requests);
+  expect(report.notice).toMatch(
+    /could not reach AniList, so there are no recommendations/,
+  );
+  expect(report.cards).toStrictEqual([]);
+  expect(report.status).toBeNull();
+  expect(toAnilist(report.requests)).toHaveLength(1);
+  expect(to(report.requests, SIMILAR_PATH)).toStrictEqual([]);
+});
+
+test("no-source: the dashboard asks for a source and sends nothing", async () => {
+  const report = await visit("no-source", "?off=anilist&off=crunchyroll");
+  expect(report.notice).toBe(
+    "Turn on AniList, Crunchyroll, or both to get recommendations.",
+  );
+  expect(report.unchecked).toStrictEqual(Object.values(LABELS));
+  expect(report.cards).toStrictEqual([]);
+  expect(report.requests).toStrictEqual([]);
+});
+
+test("toggle-source: a click on a source checkbox is saved and restarts the run", async () => {
+  const report = await visit(
+    "toggle-source",
+    `?history=up&toggle=${LABELS.crunchyroll}`,
+  );
+  expect(report.checked).toStrictEqual(Object.values(LABELS));
+  expect(report.afterToggle).toMatchObject({
+    checked: [LABELS.anilist, LABELS.history],
+    unchecked: [LABELS.crunchyroll],
+    notice: null,
+    savedSources: [null, "no"],
+  });
+  expect(report.afterToggle?.cards).toBeGreaterThanOrEqual(10);
+  // The new run signs in again and reads no similar list.
+  expect(report.afterToggle?.requests[0]).toBe(
+    `POST www.crunchyroll.com${TOKEN_PATH}`,
+  );
+  expect(
+    report.afterToggle?.requests.filter((r) => r.includes(SIMILAR_PATH)),
+  ).toStrictEqual([]);
 });
 
 test("refresh-and-toggle: Refresh data reads again, and a second click closes", async () => {
@@ -197,7 +280,7 @@ test("second-open-uses-cache: the last result shows before the sign-in answers",
 test("watchlist-only: the history hides series but does not shape the picks", async () => {
   const report = await visit("watchlist-only", "");
   expectReadOnly(report.requests);
-  expect(report.useHistory).toBe(false);
+  expect(report.unchecked).toStrictEqual([LABELS.history]);
   // The history is still read.
   expect(to(report.requests, "/watch-history").length).toBeGreaterThan(0);
   expect(report.cards.length).toBeGreaterThanOrEqual(5);
@@ -215,7 +298,7 @@ test("watchlist-only: the history hides series but does not shape the picks", as
 test("history-unreadable: the reason is shown and the run continues", async () => {
   const report = await visit("history-unreadable", "?history=down");
   expectReadOnly(report.requests);
-  expect(report.useHistory).toBe(true);
+  expect(report.unchecked).toStrictEqual([]);
   expect(report.notice).toMatch(
     /watched series are not hidden.*answered 400.*content\.get_watch_history\.invalid/,
   );

@@ -27,12 +27,16 @@ export interface CardSnapshot {
 
 /** The dashboard as the user sees it. */
 export interface Snapshot {
-  mode: string | null;
-  modeText: string | null;
+  status: string | null;
   summary: string | null;
   notice: string | null;
   noticeLink: string | null;
-  useHistory: boolean;
+  /** The text of each header part, in order. */
+  header: (string | null)[];
+  /** The labels of the settings row that are checked, in row order. */
+  checked: (string | null)[];
+  /** The labels of the settings row that are not checked, in row order. */
+  unchecked: (string | null)[];
   buttons: (string | null)[];
   cards: CardSnapshot[];
   injectedStyleOrScript: number;
@@ -52,6 +56,12 @@ export interface Report extends Snapshot {
   };
   afterRefresh?: { cards: number; hosts: number };
   closedBySecondClick?: boolean;
+  /** What shows after a click on a checkbox, and the requests that the click led to. */
+  afterToggle?: Pick<Snapshot, "checked" | "unchecked" | "notice"> & {
+    cards: number;
+    requests: string[];
+    savedSources: (string | null)[];
+  };
   requests: (Omit<FakeRequest, "headers"> & { authorization: string | null })[];
 }
 
@@ -80,8 +90,15 @@ Object.assign(window, {
 });
 document.cookie = "device_id=device-fake-0001; path=/";
 localStorage.clear();
+const SOURCE_PREFS = {
+  anilist: "powerCrunchPref:useAnilist",
+  crunchyroll: "powerCrunchPref:useCrunchyroll",
+};
 if (params.has("history")) {
   localStorage.setItem("powerCrunchPref:useHistory", "yes");
+}
+for (const [source, pref] of Object.entries(SOURCE_PREFS)) {
+  if (params.getAll("off").includes(source)) localStorage.setItem(pref, "no");
 }
 
 const runBookmarklet = (): Promise<unknown> =>
@@ -158,16 +175,24 @@ function snapshot(): Snapshot {
   const root = openOverlay();
   const keys = Object.keys(localStorage);
   const cached = keys.filter((key) => key.startsWith("powerCrunch:"));
+  const toggles = [...root.querySelectorAll(".settings .toggle")];
+  const labelsWhere = (checked: boolean): (string | null)[] =>
+    toggles
+      .filter(
+        (toggle) => within(toggle, "input").matches(":checked") === checked,
+      )
+      .map((toggle) => toggle.textContent);
   return {
-    mode: within(root, ".mode").dataset["mode"] ?? null,
-    modeText: visibleText(".mode"),
+    status: visibleText(".status"),
     summary: visibleText(".summary"),
     notice: visibleText(".notice"),
     noticeLink:
       root.querySelector<HTMLAnchorElement>(".notice a")?.href ?? null,
-    useHistory:
-      root.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked ??
-      false,
+    header: [...root.querySelectorAll("header > *")].map(
+      (part) => part.textContent,
+    ),
+    checked: labelsWhere(true),
+    unchecked: labelsWhere(false),
     buttons: [...root.querySelectorAll("button")].map(
       (button) => button.textContent,
     ),
@@ -222,6 +247,36 @@ async function refresh(): Promise<
   };
 }
 
+/**
+ * Clicks a checkbox of the settings row and waits for the dashboard that the click leads to.
+ * @param label - The text of the checkbox label.
+ * @returns What the new dashboard shows, the requests since the click, and the source settings that were saved.
+ */
+async function toggle(
+  label: string,
+): Promise<NonNullable<Report["afterToggle"]>> {
+  const before = requestCount();
+  const box = [...openOverlay().querySelectorAll(".settings .toggle")].find(
+    (candidate) => candidate.textContent === label,
+  );
+  if (!box) throw new Error(`No checkbox is labelled ${label}`);
+  within(box, "input").click();
+  await waitUntil(settled);
+  const { checked, unchecked, notice, cards } = snapshot();
+  return {
+    checked,
+    unchecked,
+    notice,
+    cards: cards.length,
+    requests: backend.requests
+      .slice(before)
+      .map((r) => `${r.method} ${r.host}${r.path}`),
+    savedSources: Object.values(SOURCE_PREFS).map((pref) =>
+      localStorage.getItem(pref),
+    ),
+  };
+}
+
 const report: Partial<Report> = { scenario: location.search };
 try {
   await runBookmarklet();
@@ -229,6 +284,9 @@ try {
   Object.assign(report, snapshot());
   if (params.has("reopen")) report.reopened = await reopen();
   if (params.has("rerun")) Object.assign(report, await refresh());
+  for (const label of params.getAll("toggle")) {
+    report.afterToggle = await toggle(label);
+  }
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? "") : String(error);
 }

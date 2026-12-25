@@ -1,238 +1,5 @@
 (() => {
 'use strict';
-// ---- catalog ----
-const STAR_COUNT = 5;
-function normalizeTitle(title) {
-    return (title ?? "")
-        .normalize("NFKD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "");
-}
-function indexCatalog(seriesList) {
-    const keyed = (key) => new Map(seriesList.filter((s) => key(s)).map((s) => [key(s), s]));
-    return {
-        byId: keyed((s) => s.id),
-        bySlug: keyed((s) => s.slug),
-        byTitle: keyed((s) => normalizeTitle(s.title)),
-    };
-}
-
-// ---- time ----
-const MS_PER_SECOND = 1000;
-const DAY_MS = 86_400_000;
-
-// ---- http ----
-const TOO_MANY_REQUESTS = 429;
-function retryAfterMs(response) {
-    return Number(response.headers.get("Retry-After")) * MS_PER_SECOND;
-}
-
-// ---- anilist ----
-const CACHE_DAYS = 30;
-const ANILIST_SCALE = 100;
-const SMALLEST_SPLIT = 2;
-const ANILIST = {
-    url: "https://graphql.anilist.co",
-    spacingMs: 300,
-    searchBatch: 10,
-    searchResults: 5,
-    detailBatch: 25,
-    recommendations: 20,
-    tagsKept: 12,
-    retries: 3,
-    minWaitMs: 1000,
-    maxWaitMs: 120000,
-    fallbackWaitMs: 60000,
-    ttlMs: CACHE_DAYS * DAY_MS,
-};
-const LINK_FIELDS = "id title { romaji english } externalLinks { site url }";
-const MEDIA_FIELDS = `${LINK_FIELDS} genres tags { name rank } averageScore popularity`;
-const DETAIL_QUERY = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { ${MEDIA_FIELDS}
-  recommendations(sort: RATING_DESC, perPage: ${String(ANILIST.recommendations)}) { nodes { rating mediaRecommendation { ${MEDIA_FIELDS} } } } } } }`;
-function searchQuery(count) {
-    const indexes = Array.from({ length: count }, (_, i) => String(i));
-    const variables = indexes.map((i) => `$t${i}: String`).join(", ");
-    const fields = indexes.map((i) => `s${i}: Page(perPage: ${String(ANILIST.searchResults)}) { media(search: $t${i}, type: ANIME) { ${LINK_FIELDS} } }`);
-    return `query (${variables}) { ${fields.join(" ")} }`;
-}
-class RejectedQuery extends Error {
-}
-function crunchyrollLink(externalLinks) {
-    const url = (externalLinks ?? []).find((link) => link.site === "Crunchyroll")?.url;
-    if (!url)
-        return {};
-    try {
-        const parts = new URL(url).pathname.split("/").filter(Boolean);
-        const at = parts.indexOf("series");
-        if (at < 0)
-            return { crSlug: parts.at(-1) };
-        const [crId, crSlug] = parts.slice(at + 1);
-        return { crId, crSlug };
-    }
-    catch {
-        return {};
-    }
-}
-function tagEntries(media) {
-    const ranked = [...(media.tags ?? [])]
-        .sort((a, b) => b.rank - a.rank)
-        .slice(0, ANILIST.tagsKept);
-    return [
-        ...new Map([
-            ...ranked.map((tag) => [
-                tag.name,
-                tag.rank / ANILIST_SCALE,
-            ]),
-            ...(media.genres ?? []).map((name) => [name, 1]),
-        ]),
-    ];
-}
-function trimMedia(media) {
-    return {
-        id: media.id,
-        titles: [media.title?.english, media.title?.romaji].filter((title) => Boolean(title)),
-        tags: tagEntries(media),
-        quality: media.averageScore ? media.averageScore / ANILIST_SCALE : null,
-        popularity: media.popularity ?? 0,
-        ...crunchyrollLink(media.externalLinks),
-    };
-}
-function trimDetail(media) {
-    const recs = (media.recommendations?.nodes ?? []).flatMap((node) => node.mediaRecommendation
-        ? [
-            {
-                rating: node.rating ?? 0,
-                media: trimMedia(node.mediaRecommendation),
-            },
-        ]
-        : []);
-    return { media: trimMedia(media), recs };
-}
-function sameTitle(seed, media) {
-    const wanted = normalizeTitle(seed.title);
-    return (wanted !== "" &&
-        media.titles.some((title) => normalizeTitle(title) === wanted));
-}
-const MATCH_RULES = [
-    (seed, media) => media.crId === seed.id,
-    sameTitle,
-];
-function pickMatch(seed, results) {
-    for (const rule of MATCH_RULES) {
-        const hit = results.find((media) => rule(seed, media));
-        if (hit)
-            return hit;
-    }
-    return null;
-}
-function waitMs(response, now) {
-    const retryAfter = retryAfterMs(response);
-    const untilReset = Number(response.headers.get("X-RateLimit-Reset")) * MS_PER_SECOND - now;
-    const wait = retryAfter || (untilReset > 0 ? untilReset : ANILIST.fallbackWaitMs);
-    return Math.min(ANILIST.maxWaitMs, Math.max(ANILIST.minWaitMs, wait));
-}
-async function post(deps, query, variables) {
-    const { fetch, sleep, progress, now = () => Date.now() } = deps;
-    for (let attempt = 0;; attempt += 1) {
-        await sleep(ANILIST.spacingMs);
-        const response = await fetch(ANILIST.url, {
-            method: "POST",
-            credentials: "omit",
-            signal: deps.signal ?? null,
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-            },
-            body: JSON.stringify({ query, variables }),
-        });
-        deps.signal?.throwIfAborted();
-        if (response.status === TOO_MANY_REQUESTS) {
-            if (attempt >= ANILIST.retries) {
-                throw new Error("AniList rate limit did not clear");
-            }
-            const wait = waitMs(response, now());
-            progress(`Waiting ${String(Math.ceil(wait / MS_PER_SECOND))} s for the AniList rate limit`, null);
-            await sleep(wait);
-            continue;
-        }
-        const body = (await response.json().catch(() => null));
-        if (!response.ok || !body?.data) {
-            throw new RejectedQuery(`AniList answered ${String(response.status)}`);
-        }
-        return body.data;
-    }
-}
-async function halving(batch, run) {
-    try {
-        return await run(batch);
-    }
-    catch (error) {
-        if (!(error instanceof RejectedQuery) || batch.length < SMALLEST_SPLIT) {
-            throw error;
-        }
-        const middle = batch.length >> 1;
-        return [
-            ...(await halving(batch.slice(0, middle), run)),
-            ...(await halving(batch.slice(middle), run)),
-        ];
-    }
-}
-async function inBatches(deps, items, batch) {
-    const results = [];
-    for (let start = 0; start < items.length; start += batch.size) {
-        deps.progress("Asking AniList about your series", Math.ceil((items.length - start) / batch.size));
-        results.push(...(await halving(items.slice(start, start + batch.size), batch.run)));
-    }
-    return results;
-}
-function createAnilist(deps) {
-    const { cache } = deps;
-    const search = async (seeds) => {
-        const variables = Object.fromEntries(seeds.map((seed, i) => [`t${String(i)}`, seed.title]));
-        const data = await post(deps, searchQuery(seeds.length), variables);
-        return seeds.map((seed, i) => ({
-            seed,
-            match: pickMatch(seed, (data[`s${String(i)}`]?.media ?? []).map(trimMedia)),
-        }));
-    };
-    const details = async (ids) => {
-        const data = await post(deps, DETAIL_QUERY, { ids });
-        return (data["Page"]?.media ?? []).map(trimDetail);
-    };
-    return {
-        async lookup(seeds) {
-            const found = new Map();
-            const missing = [];
-            for (const seed of seeds) {
-                const cached = cache.get(`anilist:${seed.id}`, ANILIST.ttlMs);
-                if (cached === undefined)
-                    missing.push(seed);
-                else
-                    found.set(seed.id, cached);
-            }
-            const searched = await inBatches(deps, missing, {
-                size: ANILIST.searchBatch,
-                run: search,
-            });
-            const ids = [
-                ...new Set(searched.flatMap(({ match }) => (match ? [match.id] : []))),
-            ];
-            const detailed = await inBatches(deps, ids, {
-                size: ANILIST.detailBatch,
-                run: details,
-            });
-            const byId = new Map(detailed.map((detail) => [detail.media.id, detail]));
-            for (const { seed, match } of searched) {
-                const value = (match && byId.get(match.id)) ?? null;
-                cache.set(`anilist:${seed.id}`, value);
-                found.set(seed.id, value);
-            }
-            return found;
-        },
-    };
-}
-
 // ---- cache ----
 const FAMILY = "powerCrunch:";
 const PREFIX = `${FAMILY}2:`;
@@ -269,6 +36,24 @@ function createCache(storage, now = () => Date.now()) {
         clear: () => {
             removeKeys(() => true);
         },
+    };
+}
+
+// ---- catalog ----
+const STAR_COUNT = 5;
+function normalizeTitle(title) {
+    return (title ?? "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "");
+}
+function indexCatalog(seriesList) {
+    const keyed = (key) => new Map(seriesList.filter((s) => key(s)).map((s) => [key(s), s]));
+    return {
+        byId: keyed((s) => s.id),
+        bySlug: keyed((s) => s.slug),
+        byTitle: keyed((s) => normalizeTitle(s.title)),
     };
 }
 
@@ -419,6 +204,16 @@ function toHistoryRow(item) {
 }
 function hasSeries(row) {
     return Boolean(row.seriesId);
+}
+
+// ---- time ----
+const MS_PER_SECOND = 1000;
+const DAY_MS = 86_400_000;
+
+// ---- http ----
+const TOO_MANY_REQUESTS = 429;
+function retryAfterMs(response) {
+    return Number(response.headers.get("Retry-After")) * MS_PER_SECOND;
 }
 
 // ---- crunchyroll-session ----
@@ -923,13 +718,283 @@ function countByStatus(seen) {
     return counts;
 }
 
+// ---- settings ----
+const SETTING_KEYS = {
+    anilist: "powerCrunchPref:useAnilist",
+    crunchyroll: "powerCrunchPref:useCrunchyroll",
+    useHistory: "powerCrunchPref:useHistory",
+};
+const SOURCE_NAMES = ["anilist", "crunchyroll"];
+function readSettings(storage) {
+    const saved = (setting) => storage.getItem(SETTING_KEYS[setting]);
+    return {
+        anilist: saved("anilist") !== "no",
+        crunchyroll: saved("crunchyroll") !== "no",
+        useHistory: saved("useHistory") === "yes",
+    };
+}
+function saveSetting(storage, setting, checked) {
+    storage.setItem(SETTING_KEYS[setting], checked ? "yes" : "no");
+}
+function settingsKey(settings) {
+    const lists = settings.useHistory ? "history" : "watchlist";
+    const sources = SOURCE_NAMES.filter((name) => settings[name]);
+    return `${lists}:${sources.join("+")}`;
+}
+
+// ---- anilist ----
+const CACHE_DAYS = 30;
+const ANILIST_SCALE = 100;
+const SMALLEST_SPLIT = 2;
+const ANILIST = {
+    url: "https://graphql.anilist.co",
+    spacingMs: 300,
+    searchBatch: 10,
+    searchResults: 5,
+    detailBatch: 25,
+    recommendations: 20,
+    tagsKept: 12,
+    retries: 3,
+    minWaitMs: 1000,
+    maxWaitMs: 120000,
+    fallbackWaitMs: 60000,
+    ttlMs: CACHE_DAYS * DAY_MS,
+};
+const LINK_FIELDS = "id title { romaji english } externalLinks { site url }";
+const MEDIA_FIELDS = `${LINK_FIELDS} genres tags { name rank } averageScore popularity`;
+const DETAIL_QUERY = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { ${MEDIA_FIELDS}
+  recommendations(sort: RATING_DESC, perPage: ${String(ANILIST.recommendations)}) { nodes { rating mediaRecommendation { ${MEDIA_FIELDS} } } } } } }`;
+function searchQuery(count) {
+    const indexes = Array.from({ length: count }, (_, i) => String(i));
+    const variables = indexes.map((i) => `$t${i}: String`).join(", ");
+    const fields = indexes.map((i) => `s${i}: Page(perPage: ${String(ANILIST.searchResults)}) { media(search: $t${i}, type: ANIME) { ${LINK_FIELDS} } }`);
+    return `query (${variables}) { ${fields.join(" ")} }`;
+}
+class RejectedQuery extends Error {
+}
+function crunchyrollLink(externalLinks) {
+    const url = (externalLinks ?? []).find((link) => link.site === "Crunchyroll")?.url;
+    if (!url)
+        return {};
+    try {
+        const parts = new URL(url).pathname.split("/").filter(Boolean);
+        const at = parts.indexOf("series");
+        if (at < 0)
+            return { crSlug: parts.at(-1) };
+        const [crId, crSlug] = parts.slice(at + 1);
+        return { crId, crSlug };
+    }
+    catch {
+        return {};
+    }
+}
+function tagEntries(media) {
+    const ranked = [...(media.tags ?? [])]
+        .sort((a, b) => b.rank - a.rank)
+        .slice(0, ANILIST.tagsKept);
+    return [
+        ...new Map([
+            ...ranked.map((tag) => [
+                tag.name,
+                tag.rank / ANILIST_SCALE,
+            ]),
+            ...(media.genres ?? []).map((name) => [name, 1]),
+        ]),
+    ];
+}
+function trimMedia(media) {
+    return {
+        id: media.id,
+        titles: [media.title?.english, media.title?.romaji].filter((title) => Boolean(title)),
+        tags: tagEntries(media),
+        quality: media.averageScore ? media.averageScore / ANILIST_SCALE : null,
+        popularity: media.popularity ?? 0,
+        ...crunchyrollLink(media.externalLinks),
+    };
+}
+function trimDetail(media) {
+    const recs = (media.recommendations?.nodes ?? []).flatMap((node) => node.mediaRecommendation
+        ? [
+            {
+                rating: node.rating ?? 0,
+                media: trimMedia(node.mediaRecommendation),
+            },
+        ]
+        : []);
+    return { media: trimMedia(media), recs };
+}
+function sameTitle(seed, media) {
+    const wanted = normalizeTitle(seed.title);
+    return (wanted !== "" &&
+        media.titles.some((title) => normalizeTitle(title) === wanted));
+}
+const MATCH_RULES = [
+    (seed, media) => media.crId === seed.id,
+    sameTitle,
+];
+function pickMatch(seed, results) {
+    for (const rule of MATCH_RULES) {
+        const hit = results.find((media) => rule(seed, media));
+        if (hit)
+            return hit;
+    }
+    return null;
+}
+function waitMs(response, now) {
+    const retryAfter = retryAfterMs(response);
+    const untilReset = Number(response.headers.get("X-RateLimit-Reset")) * MS_PER_SECOND - now;
+    const wait = retryAfter || (untilReset > 0 ? untilReset : ANILIST.fallbackWaitMs);
+    return Math.min(ANILIST.maxWaitMs, Math.max(ANILIST.minWaitMs, wait));
+}
+async function post(deps, query, variables) {
+    const { fetch, sleep, progress, now = () => Date.now() } = deps;
+    for (let attempt = 0;; attempt += 1) {
+        await sleep(ANILIST.spacingMs);
+        const response = await fetch(ANILIST.url, {
+            method: "POST",
+            credentials: "omit",
+            signal: deps.signal ?? null,
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({ query, variables }),
+        });
+        deps.signal?.throwIfAborted();
+        if (response.status === TOO_MANY_REQUESTS) {
+            if (attempt >= ANILIST.retries) {
+                throw new Error("AniList rate limit did not clear");
+            }
+            const wait = waitMs(response, now());
+            progress(`Waiting ${String(Math.ceil(wait / MS_PER_SECOND))} s for the AniList rate limit`, null);
+            await sleep(wait);
+            continue;
+        }
+        const body = (await response.json().catch(() => null));
+        if (!response.ok || !body?.data) {
+            throw new RejectedQuery(`AniList answered ${String(response.status)}`);
+        }
+        return body.data;
+    }
+}
+async function halving(batch, run) {
+    try {
+        return await run(batch);
+    }
+    catch (error) {
+        if (!(error instanceof RejectedQuery) || batch.length < SMALLEST_SPLIT) {
+            throw error;
+        }
+        const middle = batch.length >> 1;
+        return [
+            ...(await halving(batch.slice(0, middle), run)),
+            ...(await halving(batch.slice(middle), run)),
+        ];
+    }
+}
+async function inBatches(deps, items, batch) {
+    const results = [];
+    for (let start = 0; start < items.length; start += batch.size) {
+        deps.progress("Asking AniList about your series", Math.ceil((items.length - start) / batch.size));
+        results.push(...(await halving(items.slice(start, start + batch.size), batch.run)));
+    }
+    return results;
+}
+function createAnilist(deps) {
+    const { cache } = deps;
+    const search = async (seeds) => {
+        const variables = Object.fromEntries(seeds.map((seed, i) => [`t${String(i)}`, seed.title]));
+        const data = await post(deps, searchQuery(seeds.length), variables);
+        return seeds.map((seed, i) => ({
+            seed,
+            match: pickMatch(seed, (data[`s${String(i)}`]?.media ?? []).map(trimMedia)),
+        }));
+    };
+    const details = async (ids) => {
+        const data = await post(deps, DETAIL_QUERY, { ids });
+        return (data["Page"]?.media ?? []).map(trimDetail);
+    };
+    return {
+        async lookup(seeds) {
+            const found = new Map();
+            const missing = [];
+            for (const seed of seeds) {
+                const cached = cache.get(`anilist:${seed.id}`, ANILIST.ttlMs);
+                if (cached === undefined)
+                    missing.push(seed);
+                else
+                    found.set(seed.id, cached);
+            }
+            const searched = await inBatches(deps, missing, {
+                size: ANILIST.searchBatch,
+                run: search,
+            });
+            const ids = [
+                ...new Set(searched.flatMap(({ match }) => (match ? [match.id] : []))),
+            ];
+            const detailed = await inBatches(deps, ids, {
+                size: ANILIST.detailBatch,
+                run: details,
+            });
+            const byId = new Map(detailed.map((detail) => [detail.media.id, detail]));
+            for (const { seed, match } of searched) {
+                const value = (match && byId.get(match.id)) ?? null;
+                cache.set(`anilist:${seed.id}`, value);
+                found.set(seed.id, value);
+            }
+            return found;
+        },
+    };
+}
+
+// ---- source-reads ----
+const SIMILAR_WORKERS = 3;
+const SEED_LIMIT = { anilist: 150, similar: 30 };
+const ANILIST_ROUND = 30;
+async function similarShares(lists, seeds, progress) {
+    const similar = new Map();
+    const ids = seeds.slice(0, SEED_LIMIT.similar).map(({ id }) => id);
+    const pending = ids.values();
+    let remaining = ids.length;
+    const step = "Reading similar series from Crunchyroll";
+    progress(step, remaining);
+    const worker = async () => {
+        for (const id of pending) {
+            similar.set(id, await lists.crunchyroll.similar(id));
+            remaining -= 1;
+            if (remaining)
+                progress(step, remaining);
+        }
+    };
+    await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
+    return sharesFromSimilar(similar, lists.catalog);
+}
+function anilistRounds(deps, seeds) {
+    const anilist = createAnilist(deps);
+    const rounds = [];
+    for (let i = 0; i < seeds.length; i += ANILIST_ROUND) {
+        rounds.push(seeds.slice(i, i + ANILIST_ROUND));
+    }
+    const lookups = new Map();
+    const lookUp = async (round) => {
+        try {
+            for (const [seedId, lookup] of await anilist.lookup(round)) {
+                lookups.set(seedId, lookup);
+            }
+            return true;
+        }
+        catch (error) {
+            if (deps.signal?.aborted)
+                throw error;
+            return false;
+        }
+    };
+    return { rounds, lookups, lookUp };
+}
+
 // ---- ui ----
 const HOST_ID = "power-crunch-host";
 const CLOSE_EVENT = "power-crunch:close";
-const MODE_TEXT = {
-    anilist: "Engine: AniList crowd recommendations, ranked with your tag profile.",
-    "crunchyroll-only": 'Engine: Crunchyroll only. This page could not reach AniList, so the picks come from Crunchyroll "similar series" lists and categories.',
-};
 const STARS = "★★★★★";
 const PERCENT = 100;
 const STATUS_LABELS = [
@@ -957,10 +1022,15 @@ a { color: #ff9a57; }
 .rating { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #dadada; }
 .stars { position: relative; display: inline-block; color: #3a3a42; letter-spacing: 1px; }
 .stars .lit { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: #ffb400; }
+.settings {
+  display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px;
+  background: #141519; border-radius: 6px;
+}
+.group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.label { color: #a0a0a0; }
 .toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
-.mode, .progress, .notice, .summary { margin: 0 0 10px; }
-.mode { color: #a0a0a0; }
-.mode[data-mode="crunchyroll-only"] { color: #ffd166; }
+.status, .progress, .notice, .summary { margin: 0 0 10px; }
+.status { color: #ffd166; }
 .progress { color: #2abdbb; }
 .notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
 .summary { color: #dadada; }
@@ -1040,8 +1110,32 @@ function card(h, recommendation) {
         ]),
     ]);
 }
-function buildParts(h, useHistory) {
-    const mode = h("p", { className: "mode", hidden: true });
+function settingsRow(h, options) {
+    const toggle = (setting, text) => {
+        const box = h("input", {
+            type: "checkbox",
+            checked: options.settings[setting],
+        });
+        box.addEventListener("change", () => {
+            options.onToggle(setting, box.checked);
+        });
+        return h("label", { className: "toggle" }, [box, text]);
+    };
+    return h("div", { className: "settings" }, [
+        h("span", { className: "group", role: "group", ariaLabel: "Sources" }, [
+            h("span", {
+                className: "label",
+                ariaHidden: "true",
+                textContent: "Sources",
+            }),
+            toggle("anilist", "AniList"),
+            toggle("crunchyroll", "Crunchyroll"),
+        ]),
+        toggle("useHistory", "Use watch history for recommendations"),
+    ]);
+}
+function buildParts(h, settings) {
+    const status = h("p", { className: "status", hidden: true });
     const progress = h("p", { className: "progress", hidden: true });
     const notice = h("p", { className: "notice", hidden: true });
     const summary = h("p", { className: "summary", hidden: true });
@@ -1051,26 +1145,21 @@ function buildParts(h, useHistory) {
         textContent: "Refresh data",
     });
     const closeButton = h("button", { type: "button", textContent: "Close" });
-    const historyBox = h("input", { type: "checkbox", checked: useHistory });
-    const historyToggle = h("label", { className: "toggle" }, [
-        historyBox,
-        "Use watch history for recommendations",
-    ]);
     const overlay = h("div", { className: "overlay" }, [
         h("header", {}, [
             h("h1", { textContent: "Power Crunch" }),
-            historyToggle,
             refreshButton,
             closeButton,
         ]),
-        mode,
+        settings,
+        status,
         progress,
         notice,
         summary,
         grid,
     ]);
     return {
-        mode,
+        status,
         progress,
         notice,
         summary,
@@ -1078,7 +1167,6 @@ function buildParts(h, useHistory) {
         overlay,
         refreshButton,
         closeButton,
-        historyBox,
     };
 }
 function createHost(page, h, overlay) {
@@ -1093,7 +1181,7 @@ function createHost(page, h, overlay) {
 function createOverlay(page, options) {
     const doc = page.document;
     const h = builder(doc);
-    const parts = buildParts(h, options.useHistory);
+    const parts = buildParts(h, settingsRow(h, options));
     const host = createHost(page, h, parts.overlay);
     const onKey = (event) => {
         if (event.key === "Escape")
@@ -1105,9 +1193,6 @@ function createOverlay(page, options) {
         options.onClose();
     };
     parts.refreshButton.addEventListener("click", options.onRefresh);
-    parts.historyBox.addEventListener("change", () => {
-        options.onToggleHistory(parts.historyBox.checked);
-    });
     parts.closeButton.addEventListener("click", close);
     host.addEventListener(CLOSE_EVENT, close);
     doc.addEventListener("keydown", onKey);
@@ -1118,9 +1203,8 @@ function createOverlay(page, options) {
             const count = remaining == null ? "" : ` ${String(remaining)} requests left`;
             show(parts.progress, step && `${step}…${count}`);
         },
-        setMode(name) {
-            show(parts.mode, MODE_TEXT[name]);
-            parts.mode.dataset["mode"] = name;
+        setStatus(text) {
+            show(parts.status, text);
         },
         setSummary({ counts, topTags }) {
             const statusText = STATUS_LABELS.filter(([status]) => counts[status]).map(([status, label]) => `${label} ${String(counts[status])}`);
@@ -1143,27 +1227,27 @@ function createOverlay(page, options) {
 
 // ---- main ----
 const CRUNCHYROLL_HOST = /(^|\.)crunchyroll\.com$/;
-const SIMILAR_WORKERS = 3;
-const SEED_LIMIT = { anilist: 150, similar: 30 };
-const ANILIST_ROUND = 30;
-const HISTORY_PREF = "powerCrunchPref:useHistory";
 const LAST_RESULT_DAYS = 30;
 const LAST_RESULT_TTL_MS = LAST_RESULT_DAYS * DAY_MS;
+const NO_SHARES = new Map();
 const messageOf = (error) => error instanceof Error ? error.message : String(error);
 const NOTICES = {
     wrongSite: "Power Crunch reads your Crunchyroll lists, so it only runs on crunchyroll.com.",
     loggedOut: "Crunchyroll did not accept your session. Log in to Crunchyroll, then click the bookmark again.",
+    noSource: "Turn on AniList, Crunchyroll, or both to get recommendations.",
     empty: "Your watchlist is empty, so there is nothing to base recommendations on yet.",
     historyFailed: (error) => `Watch history was not readable, so watched series are not hidden. ${messageOf(error)}`,
     noPicks: "No recommendations were found for your lists.",
+    anilistDown: "This page could not reach AniList, so there are no recommendations. Turn on Crunchyroll to get recommendations without AniList.",
+    crunchyrollOnly: "This page could not reach AniList, so the picks come from Crunchyroll only.",
     failed: (error) => `Power Crunch stopped: ${messageOf(error)}`,
 };
 class Closed extends Error {
 }
-function showLast(ui, cache, useHistory) {
-    const lastKey = `lastResult:${useHistory ? "history" : "watchlist"}`;
+function showLast(ui, cache, settings) {
+    const lastKey = `lastResult:${settingsKey(settings)}`;
     const show = (result) => {
-        ui.setMode(result.mode);
+        ui.setStatus(result.anilistDown ? NOTICES.crunchyrollOnly : null);
         ui.setSummary(result);
         ui.setRecommendations(result.recommendations);
     };
@@ -1175,83 +1259,51 @@ function showLast(ui, cache, useHistory) {
         cache.set(lastKey, result);
     };
 }
-async function similarShares(run, lists, seeds) {
-    const similar = new Map();
-    const ids = seeds.slice(0, SEED_LIMIT.similar).map(({ id }) => id);
-    const pending = ids.values();
-    let remaining = ids.length;
-    const step = "Reading similar series from Crunchyroll";
-    run.ui.setProgress(step, remaining);
-    const worker = async () => {
-        for (const id of pending) {
-            similar.set(id, await lists.crunchyroll.similar(id));
-            remaining -= 1;
-            if (remaining)
-                run.ui.setProgress(step, remaining);
-        }
-    };
-    await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
-    return sharesFromSimilar(similar, lists.catalog);
-}
 async function rank(run, lists) {
-    const { ui, deps } = run;
+    const { ui, settings } = run;
     const { seen, watched, catalog } = lists;
-    const anilist = createAnilist(deps);
+    const counts = countByStatus(seen);
     const seeds = pickSeeds(seen, SEED_LIMIT.anilist);
-    const rounds = [];
-    for (let i = 0; i < seeds.length; i += ANILIST_ROUND) {
-        rounds.push(seeds.slice(i, i + ANILIST_ROUND));
+    const anilist = anilistRounds(run.deps, seeds);
+    const [firstRound = [], ...laterRounds] = anilist.rounds;
+    const [reached, similar] = await Promise.all([
+        settings.anilist && anilist.lookUp(firstRound),
+        settings.crunchyroll
+            ? similarShares(lists, seeds, run.deps.progress)
+            : NO_SHARES,
+    ]);
+    if (!reached && !settings.crunchyroll) {
+        ui.setSummary({ counts, topTags: [] });
+        ui.setRecommendations([]);
+        ui.showNotice(NOTICES.anilistDown);
+        return;
     }
-    const lookups = new Map();
-    const lookUp = async (round) => {
-        try {
-            for (const [seedId, lookup] of await anilist.lookup(round)) {
-                lookups.set(seedId, lookup);
-            }
-            return true;
-        }
-        catch (error) {
-            if (error instanceof Closed)
-                throw error;
-            return false;
-        }
-    };
-    const mode = (await lookUp(rounds[0] ?? [])) ? "anilist" : "crunchyroll-only";
-    ui.setMode(mode);
     const seedIds = seeds.map(({ id }) => id);
-    const render = (similar) => {
-        const { shares, facts, seedTags } = sharesFromAnilist(lookups, catalog);
+    const render = () => {
+        const { shares, facts, seedTags } = sharesFromAnilist(anilist.lookups, catalog);
         const { recommendations, topTags } = recommend({
             seen,
             watched,
             catalog,
             seedTags,
-            sources: { anilist: !similar, crunchyroll: Boolean(similar) },
-            candidates: mergeShares(seedIds, [similar ?? shares], facts),
+            sources: { anilist: reached, crunchyroll: settings.crunchyroll },
+            candidates: mergeShares(seedIds, [shares, similar], facts),
         });
-        run.publish({
-            mode,
-            counts: countByStatus(seen),
-            topTags,
-            recommendations,
-        });
+        const anilistDown = settings.anilist && !reached;
+        run.publish({ anilistDown, counts, topTags, recommendations });
         return recommendations.length;
     };
-    const afterEachRound = async () => {
-        for (const round of rounds.slice(1)) {
-            render();
-            if (!(await lookUp(round)))
-                break;
-        }
-    };
-    const similar = await (mode === "anilist"
-        ? afterEachRound()
-        : similarShares(run, lists, seeds));
-    if (!render(similar))
+    let shown = render();
+    for (const round of reached ? laterRounds : []) {
+        if (!(await anilist.lookUp(round)))
+            break;
+        shown = render();
+    }
+    if (!shown)
         ui.showNotice(NOTICES.noPicks);
 }
 async function load(run) {
-    const { win, ui, deps, useHistory } = run;
+    const { win, ui, deps, settings } = run;
     const crunchyroll = createCrunchyroll({
         ...deps,
         clientId: win.__APP_CONFIG__?.cxApiParams?.accountAuthClientId,
@@ -1273,7 +1325,7 @@ async function load(run) {
     const watched = new Set(history.map((row) => row.seriesId));
     const catalog = indexCatalog(series);
     const seen = deriveSeen({
-        history: useHistory ? history : [],
+        history: settings.useHistory ? history : [],
         watchlist,
         catalog,
         now: Date.now(),
@@ -1294,6 +1346,29 @@ function sleeper(win, signal) {
         }, ms);
     });
 }
+function launch(run, cache, controller) {
+    const { win, ui, settings } = run;
+    const { signal } = controller;
+    const deps = {
+        fetch: win.fetch.bind(win),
+        signal,
+        sleep: sleeper(win, signal),
+        cache,
+        progress: ui.setProgress,
+    };
+    void load({ ...run, deps, publish: showLast(ui, cache, settings) })
+        .catch((error) => {
+        if (signal.aborted)
+            return;
+        controller.abort(new Closed());
+        ui.showNotice(error instanceof NotLoggedIn
+            ? NOTICES.loggedOut
+            : NOTICES.failed(error));
+    })
+        .finally(() => {
+        ui.setProgress(null);
+    });
+}
 function start(win) {
     const open = win.document.getElementById(HOST_ID);
     if (open) {
@@ -1308,11 +1383,11 @@ function start(win) {
         ui.close();
         start(win);
     };
-    const useHistory = win.localStorage.getItem(HISTORY_PREF) === "yes";
+    const settings = readSettings(win.localStorage);
     const ui = createOverlay(win, {
-        useHistory,
-        onToggleHistory: (checked) => {
-            win.localStorage.setItem(HISTORY_PREF, checked ? "yes" : "no");
+        settings,
+        onToggle: (setting, checked) => {
+            saveSetting(win.localStorage, setting, checked);
             restart();
         },
         onClose: () => {
@@ -1328,29 +1403,13 @@ function start(win) {
             href: "https://www.crunchyroll.com/",
             label: "Open Crunchyroll",
         });
-        return;
     }
-    const publish = showLast(ui, cache, useHistory);
-    const { signal } = controller;
-    const deps = {
-        fetch: win.fetch.bind(win),
-        signal,
-        sleep: sleeper(win, signal),
-        cache,
-        progress: ui.setProgress,
-    };
-    void load({ win, ui, deps, useHistory, publish })
-        .catch((error) => {
-        if (signal.aborted)
-            return;
-        controller.abort(new Closed());
-        ui.showNotice(error instanceof NotLoggedIn
-            ? NOTICES.loggedOut
-            : NOTICES.failed(error));
-    })
-        .finally(() => {
-        ui.setProgress(null);
-    });
+    else if (settings.anilist || settings.crunchyroll) {
+        launch({ win, ui, settings }, cache, controller);
+    }
+    else {
+        ui.showNotice(NOTICES.noSource);
+    }
 }
 
 // ---- index ----

@@ -4,7 +4,8 @@ import { isSearch, variablesOf } from "./support/clients";
 import { FAKE } from "./support/fake-backend";
 import { loadFixtures } from "./support/fixtures";
 import {
-  HISTORY_PREF,
+  LABELS,
+  PREFS,
   cacheKeys,
   lines,
   scene,
@@ -72,26 +73,91 @@ test("Refresh data clears the cache and reads everything again", async () => {
 test("the history checkbox is remembered and restarts the run", async () => {
   const { page, view, run, settled } = scene();
   await run();
-  view.root().querySelector("input")?.click();
-  expect(page.localStorage.getItem(HISTORY_PREF)).toBe("yes");
+  view.checkbox(LABELS.useHistory).click();
+  expect(page.localStorage.getItem(PREFS.useHistory)).toBe("yes");
   await settled();
-  expect(view.root().querySelector("input")?.checked).toBe(true);
+  expect(view.checkbox(LABELS.useHistory).checked).toBe(true);
   expect(view.text(".summary")).toContain("Dropped 1");
 
-  view.root().querySelector("input")?.click();
-  expect(page.localStorage.getItem(HISTORY_PREF)).toBe("no");
+  view.checkbox(LABELS.useHistory).click();
+  expect(page.localStorage.getItem(PREFS.useHistory)).toBe("no");
   await settled();
   expect(view.text(".summary")).not.toContain("Dropped");
+});
+
+test("each source checkbox is remembered and restarts the run with the sources that are on", async () => {
+  const { page, view, run, settled, requests } = scene();
+  const sentTo = (from: number): { anilist: number; similar: number } => ({
+    anilist: toAnilist(requests.slice(from)).length,
+    similar: requests.slice(from).filter((r) => r.path.includes("/similar_to/"))
+      .length,
+  });
+  await run();
+  expect(view.checkbox(LABELS.anilist).checked).toBe(true);
+  expect(view.checkbox(LABELS.crunchyroll).checked).toBe(true);
+
+  view.checkbox(LABELS.crunchyroll).click();
+  expect(page.localStorage.getItem(PREFS.crunchyroll)).toBe("no");
+  expect(view.cardTitles()).toStrictEqual([]);
+  await settled();
+  expect(view.checkbox(LABELS.crunchyroll).checked).toBe(false);
+  expect(view.cardTitles().length).toBeGreaterThan(0);
+
+  const beforeNone = requests.length;
+  view.checkbox(LABELS.anilist).click();
+  expect(page.localStorage.getItem(PREFS.anilist)).toBe("no");
+  await settled();
+  expect(view.text(".notice")).toMatch(
+    /^Turn on AniList, Crunchyroll, or both/,
+  );
+  expect(view.cardTitles()).toStrictEqual([]);
+  expect(requests).toHaveLength(beforeNone);
+
+  // The AniList answers are cached, so only the similar lists tell the two sources apart.
+  cacheKeys(page).forEach((key) => {
+    page.localStorage.removeItem(key);
+  });
+  const beforeCrunchyroll = requests.length;
+  view.checkbox(LABELS.crunchyroll).click();
+  expect(page.localStorage.getItem(PREFS.crunchyroll)).toBe("yes");
+  await settled();
+  expect(view.cardTitles().length).toBeGreaterThan(0);
+  expect(sentTo(beforeCrunchyroll).anilist).toBe(0);
+  expect(sentTo(beforeCrunchyroll).similar).toBeGreaterThan(0);
+});
+
+test("each combination of the settings keeps its own last result", async () => {
+  const { page, view, run, settled } = scene();
+  await run();
+  const both = view.cardTitles();
+  view.checkbox(LABELS.anilist).click();
+  await settled();
+  const crunchyrollOnly = view.cardTitles();
+  expect(crunchyrollOnly).not.toStrictEqual(both);
+
+  view.checkbox(LABELS.anilist).click();
+  expect(view.cardTitles()).toStrictEqual(both);
+  await settled();
+  view.checkbox(LABELS.anilist).click();
+  expect(view.cardTitles()).toStrictEqual(crunchyrollOnly);
+  expect(cacheKeys(page).filter((k) => k.includes("lastResult"))).toStrictEqual(
+    [
+      "powerCrunch:2:lastResult:watchlist:anilist+crunchyroll",
+      "powerCrunch:2:lastResult:watchlist:crunchyroll",
+    ],
+  );
 });
 
 test("more than 30 seeds are looked up in rounds, and the list is shown after each round", async () => {
   const fixtures = withWideWatchlist(loadFixtures());
   const shownAfterRound: number[] = [];
+  const shownAtSimilar: number[] = [];
   const { view, run, requests } = scene({
     fixtures,
     wrapFetch: (fetch) => (url, init) => {
       const cards = view.isOpen() ? view.cardTitles().length : 0;
       if (url.includes("anilist")) shownAfterRound.push(cards);
+      if (url.includes("/similar_to/")) shownAtSimilar.push(cards);
       return fetch(url, init);
     },
   });
@@ -103,8 +169,23 @@ test("more than 30 seeds are looked up in rounds, and the list is shown after ea
   expect(searched).toStrictEqual([10, 10, 10, 10]);
   expect(shownAfterRound[0]).toBe(0);
   expect(shownAfterRound.at(-1)).toBeGreaterThan(0);
-  expect(view.all(".mode")[0]?.dataset["mode"]).toBe("anilist");
+  // The first list waits for the similar lists of the first 30 seeds.
+  expect(shownAtSimilar).toStrictEqual(Array.from({ length: 30 }, () => 0));
+  expect(view.text(".status")).toBeNull();
 });
+
+test.each([
+  ["is off", { off: ["anilist" as const] }, 0],
+  ["cannot be reached", { backendOptions: { anilist: "down" as const } }, 1],
+])(
+  "with more than 30 seeds, an AniList that %s is not asked in later rounds",
+  async (_, scenario, asked) => {
+    const fixtures = withWideWatchlist(loadFixtures());
+    const { run, requests } = scene({ fixtures, ...scenario });
+    await run();
+    expect(toAnilist(requests)).toHaveLength(asked);
+  },
+);
 
 test("when AniList fails in a later round, the picks of the earlier rounds stay", async () => {
   const fixtures = withWideWatchlist(loadFixtures());
@@ -120,7 +201,7 @@ test("when AniList fails in a later round, the picks of the earlier rounds stay"
     },
   });
   await run();
-  expect(view.all(".mode")[0]?.dataset["mode"]).toBe("anilist");
+  expect(view.text(".status")).toBeNull();
   expect(view.cardTitles().length).toBeGreaterThan(0);
   expect(view.text(".notice")).toBeNull();
 });

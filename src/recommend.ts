@@ -17,7 +17,7 @@ const SCORING = {
 };
 
 /** Which sources supply data for a run. */
-interface Sources {
+export interface Sources {
   anilist: boolean;
   crunchyroll: boolean;
 }

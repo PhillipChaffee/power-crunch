@@ -1,12 +1,5 @@
-import { createAnilist } from "./anilist";
 import { createCache, type KeyValueStore } from "./cache";
-import {
-  mergeShares,
-  sharesFromAnilist,
-  sharesFromSimilar,
-  type Lookup,
-  type Shares,
-} from "./candidates";
+import { mergeShares, sharesFromAnilist, type Shares } from "./candidates";
 import { indexCatalog, type Catalog } from "./catalog";
 import { createCrunchyroll, type Crunchyroll } from "./crunchyroll";
 import { NotLoggedIn } from "./crunchyroll-session";
@@ -19,24 +12,27 @@ import {
   type SeenSeries,
   type Status,
 } from "./seen";
+import {
+  readSettings,
+  saveSetting,
+  settingsKey,
+  type Settings,
+} from "./settings";
+import { SEED_LIMIT, anilistRounds, similarShares } from "./source-reads";
 import { DAY_MS } from "./time";
 import {
   CLOSE_EVENT,
   HOST_ID,
   createOverlay,
-  type Mode,
   type Overlay,
   type OverlayPage,
 } from "./ui";
 
 const CRUNCHYROLL_HOST = /(^|\.)crunchyroll\.com$/;
-const SIMILAR_WORKERS = 3;
-const SEED_LIMIT = { anilist: 150, similar: 30 };
-// Publish a first round before asking AniList about lower-priority seeds.
-const ANILIST_ROUND = 30;
-const HISTORY_PREF = "powerCrunchPref:useHistory";
 const LAST_RESULT_DAYS = 30;
 const LAST_RESULT_TTL_MS = LAST_RESULT_DAYS * DAY_MS;
+// A source that is off answers for no seed.
+const NO_SHARES: Shares = new Map();
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -46,11 +42,16 @@ const NOTICES = {
     "Power Crunch reads your Crunchyroll lists, so it only runs on crunchyroll.com.",
   loggedOut:
     "Crunchyroll did not accept your session. Log in to Crunchyroll, then click the bookmark again.",
+  noSource: "Turn on AniList, Crunchyroll, or both to get recommendations.",
   empty:
     "Your watchlist is empty, so there is nothing to base recommendations on yet.",
   historyFailed: (error: unknown): string =>
     `Watch history was not readable, so watched series are not hidden. ${messageOf(error)}`,
   noPicks: "No recommendations were found for your lists.",
+  anilistDown:
+    "This page could not reach AniList, so there are no recommendations. Turn on Crunchyroll to get recommendations without AniList.",
+  crunchyrollOnly:
+    "This page could not reach AniList, so the picks come from Crunchyroll only.",
   failed: (error: unknown): string =>
     `Power Crunch stopped: ${messageOf(error)}`,
 };
@@ -70,7 +71,8 @@ export interface PageWindow extends OverlayPage {
 }
 
 interface Result {
-  mode: Mode;
+  /** True when AniList is on and could not be reached, so that only Crunchyroll shaped the picks. */
+  anilistDown: boolean;
   counts: Record<Status, number>;
   topTags: string[];
   recommendations: Recommendation[];
@@ -80,7 +82,7 @@ interface Run {
   win: PageWindow;
   ui: Overlay;
   deps: ClientDeps;
-  useHistory: boolean;
+  settings: Settings;
   publish: (result: Result) => void;
 }
 
@@ -94,18 +96,18 @@ interface Lists {
 /**
  * Shows the result of the last run at once, so that the dashboard is useful while fresh data loads.
  * @param ui - The open dashboard.
- * @param cache - Holds one last result for each state of the watch history checkbox, for 30 days.
- * @param useHistory - Selects which last result applies.
+ * @param cache - Holds one last result for each combination of the settings, for 30 days.
+ * @param settings - Selects which last result applies.
  * @returns A function that shows a new result and stores it as the last result.
  */
 function showLast(
   ui: Overlay,
   cache: ClientDeps["cache"],
-  useHistory: boolean,
+  settings: Settings,
 ): Run["publish"] {
-  const lastKey = `lastResult:${useHistory ? "history" : "watchlist"}`;
+  const lastKey = `lastResult:${settingsKey(settings)}`;
   const show = (result: Result): void => {
-    ui.setMode(result.mode);
+    ui.setStatus(result.anilistDown ? NOTICES.crunchyrollOnly : null);
     ui.setSummary(result);
     ui.setRecommendations(result.recommendations);
   };
@@ -118,95 +120,56 @@ function showLast(
 }
 
 /**
- * Reads the "similar series" lists of the top seeds. This path sends nothing outside Crunchyroll.
- * @param run - Supplies the dashboard for progress.
- * @param lists - Supplies the Crunchyroll client and the catalog.
- * @param seeds - Ordered seeds. Only the first 30 are used, one request for each.
- * @returns The shares that the lists give.
- */
-async function similarShares(
-  run: Run,
-  lists: Lists,
-  seeds: SeenSeries[],
-): Promise<Shares> {
-  const similar = new Map<string, string[]>();
-  const ids = seeds.slice(0, SEED_LIMIT.similar).map(({ id }) => id);
-  const pending = ids.values();
-  let remaining = ids.length;
-  const step = "Reading similar series from Crunchyroll";
-  run.ui.setProgress(step, remaining);
-  const worker = async (): Promise<void> => {
-    for (const id of pending) {
-      similar.set(id, await lists.crunchyroll.similar(id));
-      remaining -= 1;
-      if (remaining) run.ui.setProgress(step, remaining);
-    }
-  };
-  await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
-  return sharesFromSimilar(similar, lists.catalog);
-}
-
-/**
- * Ranks and publishes recommendations for the user's lists.
- * AniList is asked in rounds of 30 seeds, and the list is published again after each round.
- * If the first round cannot reach AniList, the run uses Crunchyroll data only.
- * @param run - The services of this run.
+ * Ranks and publishes recommendations for the user's lists from the sources that are on.
+ * The first list waits for the first AniList round and for the Crunchyroll similar lists. Each later AniList round publishes the list again.
+ * If the first round cannot reach AniList, the run continues with Crunchyroll when it is on, and says so. A later failed round keeps the picks of the earlier rounds.
+ * @param run - The services of this run. At least one source is on.
  * @param lists - The user's lists and the catalog.
  */
 async function rank(run: Run, lists: Lists): Promise<void> {
-  const { ui, deps } = run;
+  const { ui, settings } = run;
   const { seen, watched, catalog } = lists;
-  const anilist = createAnilist(deps);
+  const counts = countByStatus(seen);
   const seeds = pickSeeds(seen, SEED_LIMIT.anilist);
-  const rounds: SeenSeries[][] = [];
-  for (let i = 0; i < seeds.length; i += ANILIST_ROUND) {
-    rounds.push(seeds.slice(i, i + ANILIST_ROUND));
+  const anilist = anilistRounds(run.deps, seeds);
+  const [firstRound = [], ...laterRounds] = anilist.rounds;
+  const [reached, similar] = await Promise.all([
+    settings.anilist && anilist.lookUp(firstRound),
+    settings.crunchyroll
+      ? similarShares(lists, seeds, run.deps.progress)
+      : NO_SHARES,
+  ]);
+  if (!reached && !settings.crunchyroll) {
+    ui.setSummary({ counts, topTags: [] });
+    ui.setRecommendations([]);
+    ui.showNotice(NOTICES.anilistDown);
+    return;
   }
-  const lookups = new Map<string, Lookup | null>();
-  const lookUp = async (round: SeenSeries[]): Promise<boolean> => {
-    try {
-      for (const [seedId, lookup] of await anilist.lookup(round)) {
-        lookups.set(seedId, lookup);
-      }
-      return true;
-    } catch (error) {
-      if (error instanceof Closed) throw error;
-      return false;
-    }
-  };
 
-  const mode = (await lookUp(rounds[0] ?? [])) ? "anilist" : "crunchyroll-only";
-  ui.setMode(mode);
   const seedIds = seeds.map(({ id }) => id);
-  const render = (similar?: Shares): number => {
-    const { shares, facts, seedTags } = sharesFromAnilist(lookups, catalog);
+  const render = (): number => {
+    const { shares, facts, seedTags } = sharesFromAnilist(
+      anilist.lookups,
+      catalog,
+    );
     const { recommendations, topTags } = recommend({
       seen,
       watched,
       catalog,
       seedTags,
-      sources: { anilist: !similar, crunchyroll: Boolean(similar) },
-      candidates: mergeShares(seedIds, [similar ?? shares], facts),
+      sources: { anilist: reached, crunchyroll: settings.crunchyroll },
+      candidates: mergeShares(seedIds, [shares, similar], facts),
     });
-    run.publish({
-      mode,
-      counts: countByStatus(seen),
-      topTags,
-      recommendations,
-    });
+    const anilistDown = settings.anilist && !reached;
+    run.publish({ anilistDown, counts, topTags, recommendations });
     return recommendations.length;
   };
-  const afterEachRound = async (): Promise<undefined> => {
-    for (const round of rounds.slice(1)) {
-      render();
-      if (!(await lookUp(round))) break;
-    }
-  };
-
-  const similar = await (mode === "anilist"
-    ? afterEachRound()
-    : similarShares(run, lists, seeds));
-  if (!render(similar)) ui.showNotice(NOTICES.noPicks);
+  let shown = render();
+  for (const round of reached ? laterRounds : []) {
+    if (!(await anilist.lookUp(round))) break;
+    shown = render();
+  }
+  if (!shown) ui.showNotice(NOTICES.noPicks);
 }
 
 /**
@@ -215,7 +178,7 @@ async function rank(run: Run, lists: Lists): Promise<void> {
  * @param run - The services of this run. An unreadable history is reported on the dashboard and the run continues.
  */
 async function load(run: Run): Promise<void> {
-  const { win, ui, deps, useHistory } = run;
+  const { win, ui, deps, settings } = run;
   const crunchyroll = createCrunchyroll({
     ...deps,
     clientId: win.__APP_CONFIG__?.cxApiParams?.accountAuthClientId,
@@ -238,7 +201,7 @@ async function load(run: Run): Promise<void> {
   const watched = new Set(history.map((row) => row.seriesId));
   const catalog = indexCatalog(series);
   const seen = deriveSeen({
-    history: useHistory ? history : [],
+    history: settings.useHistory ? history : [],
     watchlist,
     catalog,
     now: Date.now(),
@@ -267,8 +230,43 @@ function sleeper(win: PageWindow, signal: AbortSignal): ClientDeps["sleep"] {
 }
 
 /**
+ * Starts loading in the background and reports on the dashboard how the run ends.
+ * @param run - The window, the dashboard, and the settings of the run.
+ * @param cache - Holds the last result and what the clients keep.
+ * @param controller - Cancels outstanding requests when the dashboard closes or the run fails.
+ */
+function launch(
+  run: Pick<Run, "win" | "ui" | "settings">,
+  cache: ClientDeps["cache"],
+  controller: AbortController,
+): void {
+  const { win, ui, settings } = run;
+  const { signal } = controller;
+  const deps: ClientDeps = {
+    fetch: win.fetch.bind(win),
+    signal,
+    sleep: sleeper(win, signal),
+    cache,
+    progress: ui.setProgress,
+  };
+  void load({ ...run, deps, publish: showLast(ui, cache, settings) })
+    .catch((error: unknown) => {
+      if (signal.aborted) return;
+      controller.abort(new Closed());
+      ui.showNotice(
+        error instanceof NotLoggedIn
+          ? NOTICES.loggedOut
+          : NOTICES.failed(error),
+      );
+    })
+    .finally(() => {
+      ui.setProgress(null);
+    });
+}
+
+/**
  * Runs the bookmark: opens the dashboard and starts loading, or closes a dashboard that is already open.
- * Closing cancels outstanding requests and stops queued reads.
+ * Closing cancels outstanding requests and stops queued reads. With no source turned on, nothing is requested.
  * @param win - The window of the page that the bookmark was clicked on.
  */
 export function start(win: PageWindow): void {
@@ -286,11 +284,11 @@ export function start(win: PageWindow): void {
     ui.close();
     start(win);
   };
-  const useHistory = win.localStorage.getItem(HISTORY_PREF) === "yes";
+  const settings = readSettings(win.localStorage);
   const ui = createOverlay(win, {
-    useHistory,
-    onToggleHistory: (checked) => {
-      win.localStorage.setItem(HISTORY_PREF, checked ? "yes" : "no");
+    settings,
+    onToggle: (setting, checked) => {
+      saveSetting(win.localStorage, setting, checked);
       restart();
     },
     onClose: () => {
@@ -307,29 +305,9 @@ export function start(win: PageWindow): void {
       href: "https://www.crunchyroll.com/",
       label: "Open Crunchyroll",
     });
-    return;
+  } else if (settings.anilist || settings.crunchyroll) {
+    launch({ win, ui, settings }, cache, controller);
+  } else {
+    ui.showNotice(NOTICES.noSource);
   }
-
-  const publish = showLast(ui, cache, useHistory);
-  const { signal } = controller;
-  const deps: ClientDeps = {
-    fetch: win.fetch.bind(win),
-    signal,
-    sleep: sleeper(win, signal),
-    cache,
-    progress: ui.setProgress,
-  };
-  void load({ win, ui, deps, useHistory, publish })
-    .catch((error: unknown) => {
-      if (signal.aborted) return;
-      controller.abort(new Closed());
-      ui.showNotice(
-        error instanceof NotLoggedIn
-          ? NOTICES.loggedOut
-          : NOTICES.failed(error),
-      );
-    })
-    .finally(() => {
-      ui.setProgress(null);
-    });
 }
