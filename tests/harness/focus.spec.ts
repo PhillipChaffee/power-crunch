@@ -101,6 +101,16 @@ test("focus-by-name: a name on a card selects its show", async () => {
   expect(ledAtTop(last, BAKERY)).toBeGreaterThan(ledAtTop(report, BAKERY));
 });
 
+test("focus-by-keyboard: Space on a name that has the keyboard focus selects its show", async () => {
+  const { steps, last } = await after(
+    "focus-by-keyboard",
+    `&do=focus:${BAKERY}&do=press:%20`,
+  );
+  expect(steps[0]).toMatchObject({ focused: BAKERY, banner: [], requests: [] });
+  expect(last.banner[0]).toBe(`More like ${BAKERY}`);
+  expect(last.picker.value).toBe(BAKERY);
+});
+
 test("focus-back: Back to all shows returns to the picks for all shows", async () => {
   const { report, last } = await after(
     "focus-back",

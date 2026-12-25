@@ -62,8 +62,8 @@ a { color: #ff9a57; }
 .title:hover, .title:focus-visible { color: #ff640a; }
 .meta, .reason { margin: 4px 0 0; color: #a0a0a0; font-size: 12.5px; }
 .reason { color: #dadada; }
-.seed { font: inherit; color: #ff9a57; text-decoration: underline; background: none; border: 0; padding: 0; }
-.seed:disabled { color: inherit; text-decoration: none; cursor: default; }
+[role=button] { color: #ff9a57; text-decoration: underline; cursor: pointer; }
+[role=button]:focus-visible { outline: 2px solid #ff640a; }
 .score { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #a0a0a0; }
 .bar { flex: 1; height: 6px; background: #23252b; border-radius: 3px; overflow: hidden; }
 .fill { height: 100%; background: #ff640a; }

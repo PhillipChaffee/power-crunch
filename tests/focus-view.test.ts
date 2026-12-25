@@ -12,8 +12,31 @@ const pick = (...seeds: [id: string, title: string][]): Recommendation => ({
   parts: { crowd: 1, taste: 0.5, quality: 0.8 },
   reasons: { seeds: seeds.map(([id, title]) => ({ id, title })), tags: [] },
 });
-const names = (view: ReturnType<typeof openDashboard>["view"]) =>
-  view.all<HTMLButtonElement>(".reason button");
+type Opened = ReturnType<typeof openDashboard>;
+const names = (view: Opened["view"]) => view.all(".reason .seed");
+// What makes a name a button for a keyboard and for a screen reader.
+const buttonMarks = (view: Opened["view"]) =>
+  names(view).map((name) => [
+    name.getAttribute("role"),
+    name.getAttribute("tabindex"),
+  ]);
+/**
+ * Presses a key on a name.
+ * @param page - Supplies the event.
+ * @param name - The name that has the keyboard focus.
+ * @param key - The key, as `KeyboardEvent.key` names it.
+ * @returns True when the dashboard stopped what the browser does for the key, for example the scroll of the page for Space.
+ */
+function pressOn(
+  page: Opened["page"],
+  name: HTMLElement | undefined,
+  key: string,
+): boolean {
+  const init = { bubbles: true, cancelable: true };
+  const event = Object.assign(new page.Event("keydown", init), { key });
+  name?.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 test("the banner shows the selected show at once, and the line about the other series when the lists are loaded", () => {
   const { ui, view } = openDashboard({ focus: SHOWS.IRON_TIDE });
@@ -104,36 +127,55 @@ test("Back to all shows reports the choice of all shows", () => {
   expect(handlers.onFocus).toHaveBeenCalledExactlyOnceWith(null);
 });
 
-test("each name on a card is a button that selects its show", () => {
-  const { ui, view, handlers } = openDashboard();
+test("each name on a card selects its show, by a click and by Enter or Space", () => {
+  const { page, ui, view, handlers } = openDashboard();
   ui.setShows(SHOWS.all, null);
   ui.setRecommendations([
     pick(["HOLLOW", "Hollow Signal"], ["TIDE", "Iron Tide"]),
   ]);
+  const [hollow, tide] = names(view);
 
   expect(view.all(".reason").map((r) => r.textContent)).toStrictEqual([
     "Because you watched Hollow Signal, Iron Tide",
   ]);
-  expect(names(view).map((b) => [b.type, b.disabled])).toStrictEqual([
-    ["button", false],
-    ["button", false],
+  expect(buttonMarks(view)).toStrictEqual([
+    ["button", "0"],
+    ["button", "0"],
   ]);
-  names(view)[0]?.click();
-  expect(handlers.onFocus).toHaveBeenCalledExactlyOnceWith(SHOWS.HOLLOW_SIGNAL);
+  hollow?.click();
+  expect(handlers.onFocus).toHaveBeenLastCalledWith(SHOWS.HOLLOW_SIGNAL);
+  expect(pressOn(page, tide, "Enter")).toBe(true);
+  expect(handlers.onFocus).toHaveBeenLastCalledWith(SHOWS.IRON_TIDE);
+  expect(pressOn(page, hollow, " ")).toBe(true);
+  expect(handlers.onFocus).toHaveBeenLastCalledWith(SHOWS.HOLLOW_SIGNAL);
+  expect(handlers.onFocus).toHaveBeenCalledTimes(3);
+
+  // Every other key keeps what the browser does for it, so Tab still moves on.
+  expect(pressOn(page, tide, "Tab")).toBe(false);
+  expect(handlers.onFocus).toHaveBeenCalledTimes(3);
 });
 
-test("a name on a card is off until the lists are loaded, and stays off for a show that they do not hold", () => {
-  const { ui, view, handlers } = openDashboard();
+test("a name on a card is plain text until the lists are loaded, and stays plain text for a show that they do not hold", () => {
+  const { page, ui, view, handlers } = openDashboard();
   ui.setRecommendations([pick(["TIDE", "Iron Tide"], ["GONE", "Gone Show"])]);
-  expect(names(view).map((b) => b.disabled)).toStrictEqual([true, true]);
-  names(view)[0]?.click();
+  const [tide, gone] = names(view);
+  expect(buttonMarks(view)).toStrictEqual([
+    [null, null],
+    [null, null],
+  ]);
+  tide?.click();
+  expect(pressOn(page, tide, "Enter")).toBe(false);
   expect(handlers.onFocus).not.toHaveBeenCalled();
 
   ui.setShows(SHOWS.all, null);
-  expect(names(view).map((b) => b.disabled)).toStrictEqual([false, true]);
-  names(view)[1]?.click();
+  expect(buttonMarks(view)).toStrictEqual([
+    ["button", "0"],
+    [null, null],
+  ]);
+  gone?.click();
+  expect(pressOn(page, gone, " ")).toBe(false);
   expect(handlers.onFocus).not.toHaveBeenCalled();
-  names(view)[0]?.click();
+  tide?.click();
   expect(handlers.onFocus).toHaveBeenCalledExactlyOnceWith(SHOWS.IRON_TIDE);
 });
 

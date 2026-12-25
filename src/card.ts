@@ -39,22 +39,17 @@ function stars(h: Build, rating: number): HTMLElement {
  * Draws the lines that say why a series was picked.
  * @param h - The element factory.
  * @param reasons - The seen series and the tags behind the pick. A pick can have neither.
- * @returns One line for the series and one for the tags. Each series name is a button that carries the series id as its value. The button is off until the dashboard knows the show.
+ * @returns One line for the series and one for the tags. Each series name is inline text that carries the series id, so that the line wraps as one paragraph. A button cannot wrap, because a browser lays it out as one block.
  */
 function reasonLines(
   h: Build,
   reasons: Recommendation["reasons"],
 ): HTMLElement[] {
-  const names = reasons.seeds.flatMap(({ id, title }, i) => [
-    ...(i ? [", "] : []),
-    h("button", {
-      type: "button",
-      className: "seed",
-      value: id,
-      textContent: title,
-      disabled: true,
-    }),
-  ]);
+  const names = reasons.seeds.flatMap(({ id, title }, i) => {
+    const name = h("span", { className: "seed", textContent: title });
+    name.dataset["id"] = id;
+    return [...(i ? [", "] : []), name];
+  });
   return [
     ...(names.length ? [["Because you watched ", ...names]] : []),
     ...(reasons.tags.length ? [[`Tags: ${reasons.tags.join(", ")}`]] : []),

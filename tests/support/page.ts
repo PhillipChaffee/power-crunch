@@ -56,8 +56,8 @@ interface FocusControls {
   key: (key: string) => void;
   /** The lines of the banner, or an empty result when no show is selected. */
   banner: () => (string | null)[];
-  /** Finds a button by its text. */
-  button: (text: string) => HTMLButtonElement;
+  /** Finds a button, or a name on a card that selects its show, by its text. */
+  button: (text: string) => HTMLElement;
 }
 
 /**
@@ -99,7 +99,7 @@ function focusControls(
     banner: () =>
       all(".banner:not([hidden]) p").map((line) => line.textContent),
     button: (text) => {
-      const found = all<HTMLButtonElement>("button").find(
+      const found = all("button, [role=button]").find(
         (b) => b.textContent === text,
       );
       if (!found) throw new Error(`No button says ${text}`);

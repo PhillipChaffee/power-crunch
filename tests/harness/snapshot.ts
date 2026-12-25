@@ -1,10 +1,12 @@
 // Reads the open dashboard in Chrome the way a user sees it, for tests/harness/page.ts.
+import { nameLayout, type NameLayout } from "./names.js";
+
 const HOST_ID = "power-crunch-host";
 const POLL_MS = 50;
 export const TOGGLES = ".settings .toggle";
 
 /** One recommendation card as the user sees it. */
-interface CardSnapshot {
+interface CardSnapshot extends NameLayout {
   title: string | null;
   href: string | null;
   poster: string | null;
@@ -36,6 +38,8 @@ export interface Snapshot {
   listed: (string | null)[];
   /** The lines of the banner. Empty when no show is selected. */
   banner: (string | null)[];
+  /** The text of the part of the dashboard that has the keyboard focus, or null when no part has it. */
+  focused: string | null;
   cards: CardSnapshot[];
   injectedStyleOrScript: number;
   styleSheets: number;
@@ -143,6 +147,7 @@ function cardSnapshot(card: HTMLElement): CardSnapshot {
     reasons: [...card.querySelectorAll(".reason")].map(
       (reason) => reason.textContent,
     ),
+    ...nameLayout(card),
   };
 }
 
@@ -172,10 +177,11 @@ export function snapshot(): Snapshot {
     ),
     checked: labelsWhere(true),
     unchecked: labelsWhere(false),
-    buttons: texts("button:not(.seed)"),
+    buttons: texts("button"),
     picker: { value: picker().value, disabled: picker().disabled },
     listed: texts(".list:not([hidden]) :is([role=option], .heading, .none)"),
     banner: texts(".banner:not([hidden]) p"),
+    focused: root.activeElement?.textContent ?? null,
     cards: [...root.querySelectorAll<HTMLElement>(".card")].map(cardSnapshot),
     injectedStyleOrScript: root.querySelectorAll("style, script").length,
     styleSheets: root.adoptedStyleSheets.length,

@@ -118,7 +118,7 @@ interface FocusView {
   /** Tells whether one show is selected. */
   focused: () => boolean;
   setShows: Overlay["setShows"];
-  /** Turns the names on the cards into working buttons, each for a show that the lists hold. */
+  /** Makes each name on the cards that is a show of the lists select that show, by click and by keyboard. Every other name stays plain text. */
   armSeeds: (grid: HTMLElement) => void;
 }
 
@@ -165,14 +165,20 @@ function createFocusView(
       draw(standing, shows);
     },
     armSeeds(grid) {
-      for (const seed of grid.querySelectorAll<HTMLButtonElement>(".seed")) {
-        const listed = known.get(seed.value);
-        seed.disabled = !listed;
-        seed.onclick = listed
-          ? () => {
-              select(listed);
-            }
-          : null;
+      for (const seed of grid.querySelectorAll<HTMLElement>(".seed")) {
+        const listed = known.get(seed.dataset["id"] as string);
+        if (!listed) continue;
+        seed.setAttribute("role", "button");
+        seed.tabIndex = 0;
+        seed.onclick = () => {
+          select(listed);
+        };
+        seed.onkeydown = (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          // Space would scroll the page.
+          event.preventDefault();
+          select(listed);
+        };
       }
     },
   };

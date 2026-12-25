@@ -87,16 +87,14 @@ test("a show picked in the list is shown at once, and the new picks lean toward 
 test("a name on a card selects its show, and Back to all shows returns to the picks for all shows", async () => {
   const { page, view, settled } = await opened();
   const forAll = view.cardTitles();
-  const name = view.button("Lazy Sunday Bakery");
-  expect(name.disabled).toBe(false);
-  name.click();
+  view.button("Lazy Sunday Bakery").click();
   await settled();
 
   expect(view.banner()[0]).toBe("More like Lazy Sunday Bakery");
   expect(view.banner()[1]).toBe("Watching · Comedy, Slice of Life");
   expect(view.picker().value).toBe("Lazy Sunday Bakery");
   expect(view.cardTitles()).not.toStrictEqual(forAll);
-  expect(view.button(TEA).disabled).toBe(false);
+  expect(view.button(TEA).tabIndex).toBe(0);
 
   view.button("Back to all shows").click();
   // The picks for all shows are the last result, so they show before any answer.

@@ -8,6 +8,7 @@ import {
   type FakeRequest,
   type Fixtures,
 } from "../support/fake-backend.js";
+import { withLongTitles } from "./names.js";
 import {
   TOGGLES,
   openOverlay,
@@ -53,8 +54,15 @@ export interface Report extends Snapshot {
 }
 
 const params = new URLSearchParams(location.search);
-const readJson = async (name: string): Promise<unknown> =>
-  (await fetch(`/tests/harness/fixtures/${name}.json`)).json();
+// With "titles=long" in the query, some seen series have titles as long as real ones.
+const readJson = async (name: string): Promise<unknown> => {
+  const text = await (
+    await fetch(`/tests/harness/fixtures/${name}.json`)
+  ).text();
+  return JSON.parse(
+    params.get("titles") === "long" ? withLongTitles(text) : text,
+  );
+};
 const [crunchyroll, anilist] = await Promise.all([
   readJson("crunchyroll"),
   readJson("anilist"),
@@ -204,9 +212,13 @@ async function toggle(
   };
 }
 
+// A button of the dashboard, or a name on a card that selects its show.
+const BUTTONS = "button, [role=button]";
+// A key goes to the part of the dashboard that has the keyboard focus. With no focus, it goes to the picker.
 const press = (key: string): void => {
   const init = { key, bubbles: true, composed: true, cancelable: true };
-  picker().dispatchEvent(new KeyboardEvent("keydown", init));
+  const target = openOverlay().activeElement ?? picker();
+  target.dispatchEvent(new KeyboardEvent("keydown", init));
 };
 // What a user can do to the dashboard, by the name that a "do" step of the query uses. A step is "name:argument".
 const ACTIONS: Record<string, (argument: string) => unknown> = {
@@ -218,7 +230,10 @@ const ACTIONS: Record<string, (argument: string) => unknown> = {
   },
   press,
   click: (text) => {
-    saying("button", text).click();
+    saying(BUTTONS, text).click();
+  },
+  focus: (text) => {
+    saying(BUTTONS, text).focus();
   },
   option: (text) => {
     const option = saying("[role=option]", text);
