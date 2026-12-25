@@ -148,7 +148,7 @@ test("each combination of the settings keeps its own last result", async () => {
   );
 });
 
-test("more than 30 seeds are looked up in rounds, and the list is shown after each round", async () => {
+test("more than 25 seeds are looked up in rounds, and the list is shown after each round", async () => {
   const fixtures = withWideWatchlist(loadFixtures());
   const shownAfterRound: number[] = [];
   const { view, run, requests } = scene({
@@ -164,7 +164,8 @@ test("more than 30 seeds are looked up in rounds, and the list is shown after ea
   const searched = toAnilist(requests)
     .filter(isSearch)
     .map((r) => Object.keys(variablesOf(r)).length);
-  expect(searched).toStrictEqual([10, 10, 10, 10]);
+  // A round of 25 seeds is three searches, and the 15 seeds that are left are two.
+  expect(searched).toStrictEqual([10, 10, 5, 10, 5]);
   expect(shownAfterRound[0]).toBe(0);
   expect(shownAfterRound.at(-1)).toBeGreaterThan(0);
   // Crunchyroll is asked about the first 30 seeds only.
@@ -178,7 +179,7 @@ test.each([
   ["is off", { off: ["anilist" as const] }, 0],
   ["cannot be reached", { backendOptions: { anilist: "down" as const } }, 1],
 ])(
-  "with more than 30 seeds, an AniList that %s is not asked in later rounds",
+  "with more than 25 seeds, an AniList that %s is not asked in later rounds",
   async (_, scenario, asked) => {
     const fixtures = withWideWatchlist(loadFixtures());
     const { run, requests } = scene({ fixtures, ...scenario });
@@ -195,7 +196,8 @@ test("when AniList fails in a later round, the picks of the earlier rounds stay"
     wrapFetch: (fetch) => (url, init) => {
       if (!url.includes("anilist")) return fetch(url, init);
       calls += 1;
-      return calls > 5
+      // The first round is three searches and one detail request.
+      return calls > 4
         ? Promise.reject(new TypeError("Failed to fetch"))
         : fetch(url, init);
     },

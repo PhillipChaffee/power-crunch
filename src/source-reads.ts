@@ -9,8 +9,10 @@ import type { Settings } from "./settings";
 const SIMILAR_WORKERS = 3;
 /** The number of seeds that each source is asked about. A similar list costs one request for each seed. */
 export const SEED_LIMIT = { anilist: 150, similar: 30 };
-// Publish a first round before asking AniList about lower-priority seeds.
-const ANILIST_ROUND = 30;
+// The seeds are looked up in rounds, so that a list shows before AniList is asked about the lower-priority seeds.
+// AniList allows 30 units a minute. A title search costs one unit, and so does a detail request. Measured on 2026-12-25.
+// A round of 25 seeds costs 25 + 1 = 26 units, so the first round needs no wait. A round of 30 seeds costs 32 units and always waits.
+const ANILIST_ROUND = 25;
 
 /** What the sources have answered so far in one run. */
 export interface Answers {
@@ -54,7 +56,7 @@ async function similarShares(
 }
 
 /**
- * Prepares the AniList lookups in rounds of 30 seeds, so that a list can be shown before the lower-priority seeds are looked up.
+ * Prepares the AniList lookups in rounds of 25 seeds, so that a list can be shown before the lower-priority seeds are looked up.
  * @param deps - The page services of the run.
  * @param seeds - Ordered seeds.
  * @param lookups - Receives the lookups of each round.

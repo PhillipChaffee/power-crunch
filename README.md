@@ -54,7 +54,7 @@ The "Refresh data" button discards the cache and reads everything again.
 
 After sign-in, Power Crunch reads the watchlist, history, and catalog together. It reads each list one page at a time. Up to three Crunchyroll reads can overlap, with at least 300 ms between starts. If Crunchyroll asks it to slow down, all queued reads wait. The same limits apply when Power Crunch looks up similar series.
 
-The first run takes the longest. [AniList limits requests and short bursts](https://anilist.gitbook.io/anilist-apiv2-docs/docs/guide/rate-limiting), so Power Crunch sends one batch at a time and updates the picks after each round of up to 30 series. When both sources are on, the first picks appear as soon as one source has answered. Those picks come from that source only. The dashboard shows the list again when the other source answers. Later runs use the cache.
+The first run takes the longest. [AniList limits requests and short bursts](https://anilist.gitbook.io/anilist-apiv2-docs/docs/guide/rate-limiting), so Power Crunch sends one batch at a time and updates the picks after each round of up to 25 series. AniList allows 30 lookups a minute, and each series is one lookup. When the cache is empty, the picks therefore grow round by round for several minutes. A progress line says when the tool waits for AniList. When both sources are on, the first picks appear as soon as one source has answered. Those picks come from that source only. The dashboard shows the list again when the other source answers. Later runs use the cache.
 
 ## What it reads and sends
 

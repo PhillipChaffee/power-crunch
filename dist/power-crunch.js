@@ -988,7 +988,7 @@ function createAnilist(deps) {
 // ---- source-reads ----
 const SIMILAR_WORKERS = 3;
 const SEED_LIMIT = { anilist: 150, similar: 30 };
-const ANILIST_ROUND = 30;
+const ANILIST_ROUND = 25;
 async function similarShares(lists, seeds, progress) {
     const similar = new Map();
     const ids = seeds.slice(0, SEED_LIMIT.similar).map(({ id }) => id);

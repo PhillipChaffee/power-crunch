@@ -111,7 +111,7 @@ export function cacheKeys(page: PageWindow): string[] {
 }
 
 /**
- * Lists 40 series, so that AniList needs two rounds of 30 seeds.
+ * Lists 40 series, so that AniList needs two rounds of 25 seeds.
  * The first round already names the 8 series that are left to recommend.
  * @param fixtures - The fixtures to copy.
  * @returns The fixtures with the wide watchlist.
