@@ -156,6 +156,29 @@ async function refresh(): Promise<
 }
 
 /**
+ * Finds an element of the open dashboard by what it says.
+ * @param selector - Selects the candidates.
+ * @param text - The whole text of the element.
+ * @returns The first candidate with that text.
+ * @throws {Error} When no candidate has that text.
+ */
+function saying(selector: string, text: string): HTMLElement {
+  const found = [...openOverlay().querySelectorAll<HTMLElement>(selector)].find(
+    (candidate) => candidate.textContent === text,
+  );
+  if (!found) throw new Error(`No ${selector} says ${text}`);
+  return found;
+}
+
+/**
+ * Clicks a checkbox of the settings row.
+ * @param label - The text of the checkbox label.
+ */
+function check(label: string): void {
+  within(saying(TOGGLES, label), "input").click();
+}
+
+/**
  * Clicks a checkbox of the settings row and waits for the dashboard that the click leads to.
  * @param label - The text of the checkbox label.
  * @returns What the new dashboard shows, the requests since the click, and the source settings that were saved.
@@ -164,11 +187,7 @@ async function toggle(
   label: string,
 ): Promise<NonNullable<Report["afterToggle"]>> {
   const before = requestCount();
-  const box = [...openOverlay().querySelectorAll(TOGGLES)].find(
-    (candidate) => candidate.textContent === label,
-  );
-  if (!box) throw new Error(`No checkbox is labelled ${label}`);
-  within(box, "input").click();
+  check(label);
   await waitUntil(settled);
   const { checked, unchecked, notice, cards } = snapshot();
   return {
@@ -199,28 +218,15 @@ const ACTIONS: Record<string, (argument: string) => unknown> = {
   },
   press,
   click: (text) => {
-    const button = [...openOverlay().querySelectorAll("button")].find(
-      (candidate) => candidate.textContent === text,
-    );
-    if (!button) throw new Error(`No button says ${text}`);
-    button.click();
+    saying("button", text).click();
   },
   option: (text) => {
-    const option = [...openOverlay().querySelectorAll("[role=option]")].find(
-      (candidate) => candidate.textContent === text,
-    );
-    if (!option) throw new Error(`The list has no entry ${text}`);
+    const option = saying("[role=option]", text);
     for (const type of ["mousedown", "mouseup", "click"]) {
       option.dispatchEvent(new MouseEvent(type, { bubbles: true }));
     }
   },
-  check: (label) => {
-    const box = [...openOverlay().querySelectorAll(TOGGLES)].find(
-      (candidate) => candidate.textContent === label,
-    );
-    if (!box) throw new Error(`No checkbox is labelled ${label}`);
-    within(box, "input").click();
-  },
+  check,
   bookmark: runBookmarklet,
 };
 
