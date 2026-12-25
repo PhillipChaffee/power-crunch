@@ -55,6 +55,15 @@ test("the banner follows the show as the lists of the run have it", () => {
   expect(view.all(".banner div.poster")).toHaveLength(1);
 });
 
+test('the banner does not say "1 shows" when the lists hold one other series', () => {
+  const { ui, view } = openDashboard({ focus: SHOWS.IRON_TIDE });
+  ui.setShows(SHOWS.all, { show: SHOWS.IRON_TIDE, others: 1, alone: false });
+
+  expect(view.banner().at(-1)).toBe(
+    "It counts twice as much as your other show.",
+  );
+});
+
 test("with no show selected there is no banner and no way back", () => {
   const { ui, view } = openDashboard();
   ui.setShows(SHOWS.all, null);

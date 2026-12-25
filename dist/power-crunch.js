@@ -1099,9 +1099,12 @@ function card(h, recommendation) {
 // ---- banner ----
 const CATEGORY_COUNT = 3;
 function swayOf(standing) {
-    return standing.alone
-        ? "It is the only show that shapes these picks."
-        : `It counts ${FOCUS.saidAs} as much as your other ${String(standing.others)} shows together.`;
+    if (standing.alone)
+        return "It is the only show that shapes these picks.";
+    const others = standing.others === 1
+        ? "your other show"
+        : `your other ${String(standing.others)} shows together`;
+    return `It counts ${FOCUS.saidAs} as much as ${others}.`;
 }
 function bannerParts(h, show, standing) {
     const facts = [
