@@ -1007,13 +1007,12 @@ async function similarShares(lists, seeds, progress) {
     await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
     return sharesFromSimilar(similar, lists.catalog);
 }
-function anilistRounds(deps, seeds) {
+function anilistRounds(deps, seeds, lookups) {
     const anilist = createAnilist(deps);
     const rounds = [];
     for (let i = 0; i < seeds.length; i += ANILIST_ROUND) {
         rounds.push(seeds.slice(i, i + ANILIST_ROUND));
     }
-    const lookups = new Map();
     const lookUp = async (round) => {
         try {
             for (const [seedId, lookup] of await anilist.lookup(round)) {
@@ -1027,7 +1026,35 @@ function anilistRounds(deps, seeds) {
             return false;
         }
     };
-    return { rounds, lookups, lookUp };
+    return { rounds, lookUp };
+}
+async function readSources(run, lists, onAnswer) {
+    const { deps, settings } = run;
+    const answers = { lookups: new Map() };
+    const report = () => {
+        deps.signal?.throwIfAborted();
+        onAnswer(answers);
+    };
+    const readAnilist = async () => {
+        const anilist = anilistRounds(deps, lists.seeds, answers.lookups);
+        const [first = [], ...later] = anilist.rounds;
+        answers.reached = await anilist.lookUp(first);
+        report();
+        for (const round of answers.reached ? later : []) {
+            if (!(await anilist.lookUp(round)))
+                break;
+            report();
+        }
+    };
+    const readSimilar = async () => {
+        answers.similar = await similarShares(lists, lists.seeds, deps.progress);
+        report();
+    };
+    await Promise.all([
+        settings.anilist && readAnilist(),
+        settings.crunchyroll && readSimilar(),
+    ]);
+    return answers;
 }
 
 // ---- card ----
@@ -1587,43 +1614,33 @@ async function rank(run, lists) {
     const { seen, watched, catalog } = lists;
     const counts = countByStatus(seen);
     const seeds = pickSeeds(seen, SEED_LIMIT.anilist);
-    const anilist = anilistRounds(run.deps, seeds);
-    const [firstRound = [], ...laterRounds] = anilist.rounds;
-    const [reached, similar] = await Promise.all([
-        settings.anilist && anilist.lookUp(firstRound),
-        settings.crunchyroll
-            ? similarShares(lists, seeds, run.deps.progress)
-            : NO_SHARES,
-    ]);
-    if (!reached && !settings.crunchyroll) {
-        ui.setSummary({ counts, topTags: [] });
-        ui.setRecommendations([]);
-        ui.showNotice(NOTICES.anilistDown);
-        return;
-    }
     const seedIds = seeds.map(({ id }) => id);
-    const render = () => {
-        const { shares, facts, seedTags } = sharesFromAnilist(anilist.lookups, catalog);
+    let shown = 0;
+    const show = ({ lookups, reached, similar }) => {
+        if (!reached && !similar)
+            return;
+        const { shares, facts, seedTags } = sharesFromAnilist(lookups, catalog);
         const { recommendations, topTags } = recommend({
             seen,
             watched,
             catalog,
             seedTags,
-            sources: { anilist: reached, crunchyroll: settings.crunchyroll },
-            candidates: mergeShares(seedIds, [shares, similar], facts),
+            sources: { anilist: Boolean(reached), crunchyroll: Boolean(similar) },
+            candidates: mergeShares(seedIds, [shares, similar ?? NO_SHARES], facts),
         });
-        const anilistDown = settings.anilist && !reached;
+        const anilistDown = reached === false;
         run.publish({ anilistDown, counts, topTags, recommendations });
-        return recommendations.length;
+        shown = recommendations.length;
     };
-    let shown = render();
-    for (const round of reached ? laterRounds : []) {
-        if (!(await anilist.lookUp(round)))
-            break;
-        shown = render();
+    const { reached } = await readSources(run, { ...lists, seeds }, show);
+    if (reached === false && !settings.crunchyroll) {
+        ui.setSummary({ counts, topTags: [] });
+        ui.setRecommendations([]);
+        ui.showNotice(NOTICES.anilistDown);
     }
-    if (!shown)
+    else if (!shown) {
         ui.showNotice(NOTICES.noPicks);
+    }
 }
 async function load(run) {
     const { win, ui, deps, settings } = run;

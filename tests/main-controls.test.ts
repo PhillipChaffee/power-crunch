@@ -151,13 +151,11 @@ test("each combination of the settings keeps its own last result", async () => {
 test("more than 30 seeds are looked up in rounds, and the list is shown after each round", async () => {
   const fixtures = withWideWatchlist(loadFixtures());
   const shownAfterRound: number[] = [];
-  const shownAtSimilar: number[] = [];
   const { view, run, requests } = scene({
     fixtures,
     wrapFetch: (fetch) => (url, init) => {
       const cards = view.isOpen() ? view.cardTitles().length : 0;
       if (url.includes("anilist")) shownAfterRound.push(cards);
-      if (url.includes("/similar_to/")) shownAtSimilar.push(cards);
       return fetch(url, init);
     },
   });
@@ -169,8 +167,10 @@ test("more than 30 seeds are looked up in rounds, and the list is shown after ea
   expect(searched).toStrictEqual([10, 10, 10, 10]);
   expect(shownAfterRound[0]).toBe(0);
   expect(shownAfterRound.at(-1)).toBeGreaterThan(0);
-  // The first list waits for the similar lists of the first 30 seeds.
-  expect(shownAtSimilar).toStrictEqual(Array.from({ length: 30 }, () => 0));
+  // Crunchyroll is asked about the first 30 seeds only.
+  expect(requests.filter((r) => r.path.includes("/similar_to/"))).toHaveLength(
+    30,
+  );
   expect(view.text(".status")).toBeNull();
 });
 

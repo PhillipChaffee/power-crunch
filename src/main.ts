@@ -20,7 +20,7 @@ import {
   type Settings,
 } from "./settings";
 import { listShows, standingOf, type Focus } from "./shows";
-import { SEED_LIMIT, anilistRounds, similarShares } from "./source-reads";
+import { SEED_LIMIT, readSources, type Answers } from "./source-reads";
 import { DAY_MS } from "./time";
 import {
   CLOSE_EVENT,
@@ -33,7 +33,7 @@ import {
 const CRUNCHYROLL_HOST = /(^|\.)crunchyroll\.com$/;
 const LAST_RESULT_DAYS = 30;
 const LAST_RESULT_TTL_MS = LAST_RESULT_DAYS * DAY_MS;
-// A source that is off answers for no seed.
+// A source that is off, or that has not answered yet, answers for no seed.
 const NO_SHARES: Shares = new Map();
 
 const messageOf = (error: unknown): string =>
@@ -130,7 +130,7 @@ function showLast(
 
 /**
  * Ranks and publishes recommendations for the user's lists from the sources that are on.
- * The first list waits for the first AniList round and for the Crunchyroll similar lists. Each later AniList round publishes the list again.
+ * The list shows as soon as one source has answered, ranked with the sources that have answered so far. It shows again when the other source answers, and after each later AniList round.
  * If the first round cannot reach AniList, the run continues with Crunchyroll when it is on, and says so. A later failed round keeps the picks of the earlier rounds.
  * @param run - The services of this run. At least one source is on.
  * @param lists - The user's lists and the catalog.
@@ -140,45 +140,32 @@ async function rank(run: Run, lists: Lists): Promise<void> {
   const { seen, watched, catalog } = lists;
   const counts = countByStatus(seen);
   const seeds = pickSeeds(seen, SEED_LIMIT.anilist);
-  const anilist = anilistRounds(run.deps, seeds);
-  const [firstRound = [], ...laterRounds] = anilist.rounds;
-  const [reached, similar] = await Promise.all([
-    settings.anilist && anilist.lookUp(firstRound),
-    settings.crunchyroll
-      ? similarShares(lists, seeds, run.deps.progress)
-      : NO_SHARES,
-  ]);
-  if (!reached && !settings.crunchyroll) {
-    ui.setSummary({ counts, topTags: [] });
-    ui.setRecommendations([]);
-    ui.showNotice(NOTICES.anilistDown);
-    return;
-  }
-
   const seedIds = seeds.map(({ id }) => id);
-  const render = (): number => {
-    const { shares, facts, seedTags } = sharesFromAnilist(
-      anilist.lookups,
-      catalog,
-    );
+  let shown = 0;
+  const show = ({ lookups, reached, similar }: Answers): void => {
+    // After a first round that could not reach AniList, only Crunchyroll can supply picks.
+    if (!reached && !similar) return;
+    const { shares, facts, seedTags } = sharesFromAnilist(lookups, catalog);
     const { recommendations, topTags } = recommend({
       seen,
       watched,
       catalog,
       seedTags,
-      sources: { anilist: reached, crunchyroll: settings.crunchyroll },
-      candidates: mergeShares(seedIds, [shares, similar], facts),
+      sources: { anilist: Boolean(reached), crunchyroll: Boolean(similar) },
+      candidates: mergeShares(seedIds, [shares, similar ?? NO_SHARES], facts),
     });
-    const anilistDown = settings.anilist && !reached;
+    const anilistDown = reached === false;
     run.publish({ anilistDown, counts, topTags, recommendations });
-    return recommendations.length;
+    shown = recommendations.length;
   };
-  let shown = render();
-  for (const round of reached ? laterRounds : []) {
-    if (!(await anilist.lookUp(round))) break;
-    shown = render();
+  const { reached } = await readSources(run, { ...lists, seeds }, show);
+  if (reached === false && !settings.crunchyroll) {
+    ui.setSummary({ counts, topTags: [] });
+    ui.setRecommendations([]);
+    ui.showNotice(NOTICES.anilistDown);
+  } else if (!shown) {
+    ui.showNotice(NOTICES.noPicks);
   }
-  if (!shown) ui.showNotice(NOTICES.noPicks);
 }
 
 /**

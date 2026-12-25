@@ -70,6 +70,18 @@ export function scene(scenario: Scenario = {}): {
 }
 
 /**
+ * Clicks the bookmark on a fake clock, with every wait at its real length, so that a test can stop in the middle of a wait.
+ * The test must go back to real timers when it ends.
+ * @param page - The page of the scene.
+ * @param now - The time that the fake clock starts at, in epoch milliseconds.
+ */
+export function startTimed(page: PageWindow, now = 0): void {
+  vi.useFakeTimers({ now });
+  page.setTimeout = (handler, ms) => setTimeout(handler, ms);
+  start(page);
+}
+
+/**
  * Summarizes requests for comparison.
  * @param requests - The recorded requests.
  * @returns One "METHOD /path" line for each request.

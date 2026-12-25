@@ -1,16 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { start, type PageWindow } from "../src/main";
 import { setupCrunchyroll } from "./support/clients";
-import { cacheKeys, scene, toAnilist } from "./support/scene";
+import { cacheKeys, scene, startTimed, toAnilist } from "./support/scene";
 
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
-
-const startTimed = (page: PageWindow, now = 0): void => {
-  vi.useFakeTimers({ now });
-  page.setTimeout = (fn, ms) => setTimeout(fn, ms);
-  start(page);
-};
 
 afterEach(() => {
   vi.useRealTimers();
