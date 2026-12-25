@@ -92,17 +92,23 @@ test("the header holds the title and the buttons, and one settings row under it 
   ).toStrictEqual([false, true, true]);
 });
 
+const CATALOG_STEP = "Reading the Crunchyroll catalog";
+
 test("a progress line shows the step, the requests that are left, or nothing", () => {
   const { ui, view } = open();
   const line = ui.progressLine();
   expect(view.text(".progress")).toBeNull();
   line("Reading your watchlist", null);
   expect(view.text(".progress")).toBe("Reading your watchlist…");
-  line("Reading the Crunchyroll catalog", 3);
+  line(CATALOG_STEP, 3);
   expect(view.text(".progress")).toBe(
     "Reading the Crunchyroll catalog… 3 requests left",
   );
-  line("Reading the Crunchyroll catalog");
+  line(CATALOG_STEP, 1);
+  expect(view.text(".progress")).toBe(
+    "Reading the Crunchyroll catalog… 1 request left",
+  );
+  line(CATALOG_STEP);
   expect(view.text(".progress")).toBe("Reading the Crunchyroll catalog…");
   line(null);
   expect(view.text(".progress")).toBeNull();
@@ -216,6 +222,14 @@ test("a card leaves out what the series does not have", () => {
 
   ui.setRecommendations([]);
   expect(view.all(".card")).toStrictEqual([]);
+});
+
+test('a card with one episode says "1 episode"', () => {
+  const { ui, view } = open();
+  ui.setRecommendations([
+    pick({ series: series("GFILM", { year: null, episodeCount: 1 }) }),
+  ]);
+  expect(view.text(".meta")).toBe("1 episode");
 });
 
 test("a notice shows text, and a link when one is given", () => {

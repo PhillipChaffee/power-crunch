@@ -57,6 +57,15 @@ function reasonLines(
 }
 
 /**
+ * Writes a count with its noun, such as "1 episode" or "12 episodes".
+ * @param count - The number of things.
+ * @param noun - The singular noun. It must form its plural with an "s".
+ * @returns The count and the noun in the right number.
+ */
+export const counted = (count: number, noun: string): string =>
+  `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+
+/**
  * Draws one recommendation.
  * @param h - The element factory.
  * @param recommendation - A series with no poster gets an empty box. A series with no rating gets no stars.
@@ -68,7 +77,7 @@ export function card(h: Build, recommendation: Recommendation): HTMLElement {
   fill.style.width = `${String(percent(score))}%`;
   const meta = [
     series.year,
-    series.episodeCount && `${String(series.episodeCount)} episodes`,
+    series.episodeCount && counted(series.episodeCount, "episode"),
   ]
     .filter(Boolean)
     .join(" · ");

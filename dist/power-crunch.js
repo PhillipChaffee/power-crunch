@@ -1094,13 +1094,14 @@ function reasonLines(h, reasons) {
         ...(reasons.tags.length ? [[`Tags: ${reasons.tags.join(", ")}`]] : []),
     ].map((line) => h("p", { className: "reason" }, line));
 }
+const counted = (count, noun) => `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
 function card(h, recommendation) {
     const { series, score, parts, reasons } = recommendation;
     const fill = h("div", { className: "fill" });
     fill.style.width = `${String(percent(score))}%`;
     const meta = [
         series.year,
-        series.episodeCount && `${String(series.episodeCount)} episodes`,
+        series.episodeCount && counted(series.episodeCount, "episode"),
     ]
         .filter(Boolean)
         .join(" · ");
@@ -1544,7 +1545,7 @@ function createProgress(draw) {
             const line = {};
             lines.push(line);
             return (step, remaining) => {
-                const count = remaining == null ? "" : ` ${String(remaining)} requests left`;
+                const count = remaining == null ? "" : ` ${counted(remaining, "request")} left`;
                 line.text = step && `${step}…${count}`;
                 redraw();
             };

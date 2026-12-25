@@ -1,5 +1,5 @@
 import { bannerParts } from "./banner";
-import { card } from "./card";
+import { card, counted } from "./card";
 import { builder, type Build } from "./dom";
 import type { ProgressLine } from "./http";
 import { createPicker, type Picker } from "./picker";
@@ -280,7 +280,7 @@ function createProgress(
       lines.push(line);
       return (step, remaining) => {
         const count =
-          remaining == null ? "" : ` ${String(remaining)} requests left`;
+          remaining == null ? "" : ` ${counted(remaining, "request")} left`;
         line.text = step && `${step}…${count}`;
         redraw();
       };
