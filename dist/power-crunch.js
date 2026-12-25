@@ -286,7 +286,6 @@ function cosine(a, b) {
 }
 
 // ---- candidates ----
-const NEUTRAL_QUALITY = 0.5;
 function mapToCatalog(media, catalog) {
     const keyed = (index, key) => key === undefined ? undefined : index.get(key);
     return (keyed(catalog.byId, media.crId) ??
@@ -295,84 +294,86 @@ function mapToCatalog(media, catalog) {
             .map((title) => catalog.byTitle.get(normalizeTitle(title)))
             .find(Boolean));
 }
-const catalogQuality = (series) => series?.rating ? series.rating / STAR_COUNT : NEUTRAL_QUALITY;
-function candidatePool() {
-    const pool = new Map();
-    const candidateFor = (crId) => {
-        const known = pool.get(crId);
+function spread(votes) {
+    const total = sum(votes.map(([, weight]) => weight));
+    const shares = new Map();
+    for (const [crId, weight] of votes) {
+        shares.set(crId, (shares.get(crId) ?? 0) + weight / total);
+    }
+    return shares;
+}
+function mergeMedia(facts, media) {
+    for (const [name, value] of media.tags) {
+        facts.tags.set(name, Math.max(facts.tags.get(name) ?? 0, value));
+    }
+    if (media.quality !== null) {
+        facts.quality = Math.max(facts.quality ?? 0, media.quality);
+    }
+    facts.popularity = Math.max(facts.popularity, media.popularity);
+}
+function sharesFromAnilist(lookups, catalog) {
+    const shares = new Map();
+    const facts = new Map();
+    const seedTags = new Map();
+    const factsFor = (crId) => {
+        const known = facts.get(crId);
         if (known)
             return known;
         const created = {
-            crId,
             tags: new Map(),
             quality: null,
             popularity: 0,
-            crowd: [],
         };
-        pool.set(crId, created);
+        facts.set(crId, created);
         return created;
     };
-    const addShare = (candidate, seedId, share) => {
-        const entry = candidate.crowd.find((c) => c.seedId === seedId);
-        if (entry)
-            entry.share += share;
-        else
-            candidate.crowd.push({ seedId, share });
-    };
-    return { candidateFor, addShare, list: () => [...pool.values()] };
-}
-function mergeMedia(candidate, media) {
-    for (const [name, value] of media.tags) {
-        candidate.tags.set(name, Math.max(candidate.tags.get(name) ?? 0, value));
-    }
-    if (media.quality !== null) {
-        candidate.quality = Math.max(candidate.quality ?? 0, media.quality);
-    }
-    candidate.popularity = Math.max(candidate.popularity, media.popularity);
-}
-function candidatesFromAnilist(lookups, catalog) {
-    const pool = candidatePool();
-    const seedTags = new Map();
     for (const [seedId, lookup] of lookups) {
         if (!lookup)
             continue;
         seedTags.set(seedId, new Map(lookup.media.tags));
-        const positive = lookup.recs.filter((rec) => rec.rating > 0);
-        const total = sum(positive.map((rec) => rec.rating));
-        for (const rec of positive) {
-            const series = mapToCatalog(rec.media, catalog);
+        const votes = [];
+        for (const { rating, media } of lookup.recs) {
+            const series = rating > 0 ? mapToCatalog(media, catalog) : undefined;
             if (!series)
                 continue;
-            const candidate = pool.candidateFor(series.id);
-            mergeMedia(candidate, rec.media);
-            pool.addShare(candidate, seedId, rec.rating / total);
+            mergeMedia(factsFor(series.id), media);
+            votes.push([series.id, rating]);
+        }
+        if (votes.length)
+            shares.set(seedId, spread(votes));
+    }
+    return { shares, facts, seedTags };
+}
+function sharesFromSimilar(similar, catalog) {
+    const shares = new Map();
+    for (const [seedId, ids] of similar) {
+        const votes = ids
+            .filter((id) => catalog.byId.has(id))
+            .map((id, rank) => [id, 1 / (rank + 1)]);
+        if (votes.length)
+            shares.set(seedId, spread(votes));
+    }
+    return shares;
+}
+function mergeShares(seedIds, sources, facts = new Map()) {
+    const crowds = new Map();
+    for (const seedId of seedIds) {
+        const answers = sources.flatMap((shares) => {
+            const answer = shares.get(seedId);
+            return answer ? [answer] : [];
+        });
+        const merged = new Map();
+        for (const [crId, share] of answers.flatMap((answer) => [...answer])) {
+            merged.set(crId, (merged.get(crId) ?? 0) + share / answers.length);
+        }
+        for (const [crId, share] of merged) {
+            crowds.set(crId, [...(crowds.get(crId) ?? []), { seedId, share }]);
         }
     }
-    const candidates = pool.list().map((c) => ({
-        ...c,
-        quality: c.quality ?? catalogQuality(catalog.byId.get(c.crId)),
-    }));
-    return { seedTags, candidates };
-}
-function candidatesFromSimilar(similar, catalog) {
-    const pool = candidatePool();
-    for (const [seedId, ids] of similar) {
-        const known = ids
-            .map((id) => catalog.byId.get(id))
-            .filter((series) => series !== undefined);
-        const total = sum(known.map((_, rank) => 1 / (rank + 1)));
-        known.forEach((series, rank) => {
-            const candidate = pool.candidateFor(series.id);
-            candidate.tags = categoryTags(series);
-            candidate.popularity = series.ratingCount;
-            pool.addShare(candidate, seedId, 1 / (rank + 1) / total);
-        });
-    }
-    const candidates = pool.list().map((c) => ({
-        ...c,
-        quality: catalogQuality(catalog.byId.get(c.crId)),
-    }));
-    return { seedTags: new Map(), candidates };
+    return [...crowds].map(([crId, crowd]) => {
+        const anilist = facts.get(crId);
+        return { crId, crowd, ...(anilist && { anilist }) };
+    });
 }
 
 // ---- crunchyroll-panels ----
@@ -660,6 +661,7 @@ const SCORING = {
     taste: 0.3,
     quality: 0.15,
     popularityPenalty: 0.05,
+    neutralQuality: 0.5,
     mmrLambda: 0.75,
     mmrPool: 90,
     limit: 30,
@@ -667,21 +669,111 @@ const SCORING = {
     profileTagCount: 8,
 };
 const byDescending = (value) => (a, b) => value(b) - value(a);
+const meanOr = (values, whenEmpty) => values.length ? sum(values) / values.length : whenEmpty;
 function buildProfile(seen, tagsOf) {
     const profile = new Map();
     for (const s of seen) {
-        for (const [name, value] of tagsOf(s.id)) {
+        for (const [name, value] of tagsOf(s.id) ?? []) {
             profile.set(name, (profile.get(name) ?? 0) + s.weight * value);
         }
     }
     return profile;
+}
+function lensesFor(input) {
+    const { sources, seen, seedTags, catalog } = input;
+    const facts = (series) => ({
+        tags: categoryTags(series),
+        quality: series.rating ? series.rating / STAR_COUNT : null,
+        popularity: series.ratingCount,
+    });
+    const anilist = () => ({
+        profile: buildProfile(seen, (id) => seedTags.get(id)),
+        factsOf: (candidate) => candidate.anilist,
+        ratedAmong: (candidateRatings) => candidateRatings,
+    });
+    const crunchyroll = () => {
+        const stars = [...catalog.byId.values()].flatMap((series) => facts(series).quality ?? []);
+        return {
+            profile: buildProfile(seen, (id) => categoryTags(catalog.byId.get(id))),
+            factsOf: (_, series) => facts(series),
+            ratedAmong: () => stars,
+        };
+    };
+    return [
+        ...(sources.anilist ? [anilist()] : []),
+        ...(sources.crunchyroll ? [crunchyroll()] : []),
+    ];
+}
+function midrank(rating, ratings) {
+    let below = 0;
+    let ties = 0;
+    for (const other of ratings) {
+        if (other < rating)
+            below += 1;
+        else if (other === rating)
+            ties += 1;
+    }
+    const last = ratings.length - 1;
+    const middleOfTies = meanOr([below, below + ties - 1], 0);
+    return last > 0 ? middleOfTies / last : SCORING.neutralQuality;
+}
+function sourceScorer(lens, known, ranked) {
+    const ratings = lens.ratedAmong(known.flatMap((facts) => facts.quality ?? []));
+    const scale = (quality) => ranked ? midrank(quality, ratings) : quality;
+    const loudest = Math.max(1, ...known.map((facts) => facts.popularity));
+    return (facts) => ({
+        taste: facts?.tags.size
+            ? Math.max(0, cosine(lens.profile, facts.tags))
+            : null,
+        quality: facts?.quality == null ? null : scale(facts.quality),
+        fame: facts ? Math.log1p(facts.popularity) / Math.log1p(loudest) : null,
+    });
+}
+function scoreFresh(input, lenses, pull) {
+    const { seen, watched = new Set(), catalog, candidates } = input;
+    const seenIds = new Set(seen.map((s) => s.id));
+    const fresh = candidates.flatMap((candidate) => {
+        const series = catalog.byId.get(candidate.crId);
+        const hidden = seenIds.has(candidate.crId) || watched.has(candidate.crId);
+        if (!series || hidden)
+            return [];
+        const facts = lenses.map((lens) => lens.factsOf(candidate, series));
+        return [{ candidate, series, facts, raw: sum(candidate.crowd.map(pull)) }];
+    });
+    const low = Math.min(...fresh.map((item) => item.raw));
+    const spread = Math.max(...fresh.map((item) => item.raw)) - low;
+    const scorers = lenses.map((lens, i) => sourceScorer(lens, fresh.flatMap((item) => item.facts[i] ?? []), lenses.length > 1));
+    return fresh
+        .map(({ candidate, series, facts, raw }) => {
+        const scores = scorers.map((score, i) => score(facts[i]));
+        const mean = (part, whenEmpty) => meanOr(scores.flatMap((score) => score[part] ?? []), whenEmpty);
+        const parts = {
+            crowd: spread > 0 ? (raw - low) / spread : 1,
+            taste: mean("taste", 0),
+            quality: mean("quality", SCORING.neutralQuality),
+        };
+        const blend = SCORING.crowd * parts.crowd +
+            SCORING.taste * parts.taste +
+            SCORING.quality * parts.quality;
+        const score = blend - SCORING.popularityPenalty * mean("fame", 0);
+        return { candidate, series, facts, parts, score };
+    })
+        .sort(byDescending((item) => item.score));
+}
+function likeness(a, b) {
+    return meanOr(a.facts.flatMap((facts, i) => {
+        const other = b.facts[i];
+        return facts?.tags.size && other?.tags.size
+            ? [cosine(facts.tags, other.tags)]
+            : [];
+    }), 0);
 }
 function diversify(scored, limit) {
     const pool = scored.slice(0, SCORING.mmrPool);
     const picked = [];
     const marginal = (item) => SCORING.mmrLambda * item.score -
         (1 - SCORING.mmrLambda) *
-            Math.max(0, ...picked.map((p) => cosine(item.candidate.tags, p.candidate.tags)));
+            Math.max(0, ...picked.map((p) => likeness(item, p)));
     while (picked.length < limit && pool.length) {
         const best = pool.reduce((a, b) => (marginal(b) > marginal(a) ? b : a));
         pool.splice(pool.indexOf(best), 1);
@@ -689,37 +781,8 @@ function diversify(scored, limit) {
     }
     return picked;
 }
-function scoreFresh(input, profile, pull) {
-    const { seen, watched = new Set(), catalog, candidates } = input;
-    const seenIds = new Set(seen.map((s) => s.id));
-    const fresh = candidates.flatMap((candidate) => {
-        const series = catalog.byId.get(candidate.crId);
-        const hidden = seenIds.has(candidate.crId) || watched.has(candidate.crId);
-        return series && !hidden
-            ? [{ candidate, series, raw: sum(candidate.crowd.map(pull)) }]
-            : [];
-    });
-    const low = Math.min(...fresh.map((item) => item.raw));
-    const spread = Math.max(...fresh.map((item) => item.raw)) - low;
-    const maxPopularity = Math.max(1, ...fresh.map((item) => item.candidate.popularity));
-    return fresh
-        .map(({ candidate, series, raw }) => {
-        const parts = {
-            crowd: spread > 0 ? (raw - low) / spread : 1,
-            taste: Math.max(0, cosine(profile, candidate.tags)),
-            quality: candidate.quality,
-        };
-        const blend = SCORING.crowd * parts.crowd +
-            SCORING.taste * parts.taste +
-            SCORING.quality * parts.quality;
-        const fame = Math.log1p(candidate.popularity) / Math.log1p(maxPopularity);
-        const score = blend - SCORING.popularityPenalty * fame;
-        return { candidate, series, parts, score };
-    })
-        .sort(byDescending((item) => item.score));
-}
 function recommend(input) {
-    const { seen, catalog, seedTags, limit = SCORING.limit } = input;
+    const { seen, limit = SCORING.limit } = input;
     const seenById = new Map(seen.map((s) => [s.id, s]));
     const seedOf = (seedId) => {
         const seed = seenById.get(seedId);
@@ -727,15 +790,22 @@ function recommend(input) {
             throw new Error(`Seed ${seedId} is not a seen series`);
         return seed;
     };
-    const profile = buildProfile(seen, (id) => seedTags.get(id) ?? categoryTags(catalog.byId.get(id)));
     const pull = (entry) => seedOf(entry.seedId).weight * entry.share;
     const strongest = (entries, count) => entries
         .filter(([, value]) => value > 0)
         .sort(byDescending(([, value]) => value))
         .slice(0, count)
         .map(([name]) => name);
-    const scored = scoreFresh(input, profile, pull);
-    const recommendations = diversify(scored, limit).map(({ candidate, series, parts, score }) => ({
+    const lenses = lensesFor(input);
+    const sharedTags = (facts) => {
+        const tagged = facts.findIndex((known) => known?.tags.size);
+        return [...(facts[tagged]?.tags ?? [])].map(([name, value]) => [
+            name,
+            value * (lenses[tagged]?.profile.get(name) ?? 0),
+        ]);
+    };
+    const scored = scoreFresh(input, lenses, pull);
+    const recommendations = diversify(scored, limit).map(({ candidate, series, facts, parts, score }) => ({
         series,
         score,
         parts,
@@ -744,15 +814,13 @@ function recommend(input) {
                 .sort(byDescending(pull))
                 .slice(0, SCORING.reasonCount)
                 .map(({ seedId }) => seedOf(seedId).title),
-            tags: strongest([...candidate.tags].map(([name, value]) => [
-                name,
-                value * (profile.get(name) ?? 0),
-            ]), SCORING.reasonCount),
+            tags: strongest(sharedTags(facts), SCORING.reasonCount),
         },
     }));
+    const profile = lenses.find((lens) => lens.profile.size)?.profile;
     return {
         recommendations,
-        topTags: strongest([...profile], SCORING.profileTagCount),
+        topTags: strongest([...(profile ?? [])], SCORING.profileTagCount),
     };
 }
 
@@ -1107,11 +1175,11 @@ function showLast(ui, cache, useHistory) {
         cache.set(lastKey, result);
     };
 }
-async function fromSimilar(run, lists, seeds) {
-    const similarSeeds = seeds.slice(0, SEED_LIMIT.similar);
-    const similar = new Map(similarSeeds.map(({ id }) => [id, []]));
-    const pending = similar.keys();
-    let remaining = similar.size;
+async function similarShares(run, lists, seeds) {
+    const similar = new Map();
+    const ids = seeds.slice(0, SEED_LIMIT.similar).map(({ id }) => id);
+    const pending = ids.values();
+    let remaining = ids.length;
     const step = "Reading similar series from Crunchyroll";
     run.ui.setProgress(step, remaining);
     const worker = async () => {
@@ -1123,7 +1191,7 @@ async function fromSimilar(run, lists, seeds) {
         }
     };
     await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
-    return candidatesFromSimilar(similar, lists.catalog);
+    return sharesFromSimilar(similar, lists.catalog);
 }
 async function rank(run, lists) {
     const { ui, deps } = run;
@@ -1150,12 +1218,16 @@ async function rank(run, lists) {
     };
     const mode = (await lookUp(rounds[0] ?? [])) ? "anilist" : "crunchyroll-only";
     ui.setMode(mode);
-    const render = (source) => {
+    const seedIds = seeds.map(({ id }) => id);
+    const render = (similar) => {
+        const { shares, facts, seedTags } = sharesFromAnilist(lookups, catalog);
         const { recommendations, topTags } = recommend({
             seen,
             watched,
             catalog,
-            ...source,
+            seedTags,
+            sources: { anilist: !similar, crunchyroll: Boolean(similar) },
+            candidates: mergeShares(seedIds, [similar ?? shares], facts),
         });
         run.publish({
             mode,
@@ -1165,18 +1237,17 @@ async function rank(run, lists) {
         });
         return recommendations.length;
     };
-    const fromAnilist = async () => {
+    const afterEachRound = async () => {
         for (const round of rounds.slice(1)) {
-            render(candidatesFromAnilist(lookups, catalog));
+            render();
             if (!(await lookUp(round)))
                 break;
         }
-        return candidatesFromAnilist(lookups, catalog);
     };
-    const source = await (mode === "anilist"
-        ? fromAnilist()
-        : fromSimilar(run, lists, seeds));
-    if (!render(source))
+    const similar = await (mode === "anilist"
+        ? afterEachRound()
+        : similarShares(run, lists, seeds));
+    if (!render(similar))
         ui.showNotice(NOTICES.noPicks);
 }
 async function load(run) {

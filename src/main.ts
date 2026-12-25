@@ -1,10 +1,11 @@
 import { createAnilist } from "./anilist";
 import { createCache, type KeyValueStore } from "./cache";
 import {
-  candidatesFromAnilist,
-  candidatesFromSimilar,
-  type CandidateSource,
+  mergeShares,
+  sharesFromAnilist,
+  sharesFromSimilar,
   type Lookup,
+  type Shares,
 } from "./candidates";
 import { indexCatalog, type Catalog } from "./catalog";
 import { createCrunchyroll, type Crunchyroll } from "./crunchyroll";
@@ -117,24 +118,21 @@ function showLast(
 }
 
 /**
- * Builds candidates from the "similar series" lists of the top seeds. This path sends nothing outside Crunchyroll.
+ * Reads the "similar series" lists of the top seeds. This path sends nothing outside Crunchyroll.
  * @param run - Supplies the dashboard for progress.
  * @param lists - Supplies the Crunchyroll client and the catalog.
  * @param seeds - Ordered seeds. Only the first 30 are used, one request for each.
- * @returns The candidates.
+ * @returns The shares that the lists give.
  */
-async function fromSimilar(
+async function similarShares(
   run: Run,
   lists: Lists,
   seeds: SeenSeries[],
-): Promise<CandidateSource> {
-  const similarSeeds = seeds.slice(0, SEED_LIMIT.similar);
-  // Map insertion order breaks ties in ranking, so reserve each seed's place before any response arrives.
-  const similar = new Map<string, string[]>(
-    similarSeeds.map(({ id }) => [id, []]),
-  );
-  const pending = similar.keys();
-  let remaining = similar.size;
+): Promise<Shares> {
+  const similar = new Map<string, string[]>();
+  const ids = seeds.slice(0, SEED_LIMIT.similar).map(({ id }) => id);
+  const pending = ids.values();
+  let remaining = ids.length;
   const step = "Reading similar series from Crunchyroll";
   run.ui.setProgress(step, remaining);
   const worker = async (): Promise<void> => {
@@ -145,7 +143,7 @@ async function fromSimilar(
     }
   };
   await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
-  return candidatesFromSimilar(similar, lists.catalog);
+  return sharesFromSimilar(similar, lists.catalog);
 }
 
 /**
@@ -179,12 +177,16 @@ async function rank(run: Run, lists: Lists): Promise<void> {
 
   const mode = (await lookUp(rounds[0] ?? [])) ? "anilist" : "crunchyroll-only";
   ui.setMode(mode);
-  const render = (source: CandidateSource): number => {
+  const seedIds = seeds.map(({ id }) => id);
+  const render = (similar?: Shares): number => {
+    const { shares, facts, seedTags } = sharesFromAnilist(lookups, catalog);
     const { recommendations, topTags } = recommend({
       seen,
       watched,
       catalog,
-      ...source,
+      seedTags,
+      sources: { anilist: !similar, crunchyroll: Boolean(similar) },
+      candidates: mergeShares(seedIds, [similar ?? shares], facts),
     });
     run.publish({
       mode,
@@ -194,18 +196,17 @@ async function rank(run: Run, lists: Lists): Promise<void> {
     });
     return recommendations.length;
   };
-  const fromAnilist = async (): Promise<CandidateSource> => {
+  const afterEachRound = async (): Promise<undefined> => {
     for (const round of rounds.slice(1)) {
-      render(candidatesFromAnilist(lookups, catalog));
+      render();
       if (!(await lookUp(round))) break;
     }
-    return candidatesFromAnilist(lookups, catalog);
   };
 
-  const source = await (mode === "anilist"
-    ? fromAnilist()
-    : fromSimilar(run, lists, seeds));
-  if (!render(source)) ui.showNotice(NOTICES.noPicks);
+  const similar = await (mode === "anilist"
+    ? afterEachRound()
+    : similarShares(run, lists, seeds));
+  if (!render(similar)) ui.showNotice(NOTICES.noPicks);
 }
 
 /**

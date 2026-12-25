@@ -1,21 +1,23 @@
 import { expect, test } from "vitest";
-import {
-  candidatesFromAnilist,
-  candidatesFromSimilar,
-  type Candidate,
-  type Lookup,
-} from "../src/candidates";
+import type { Candidate, Lookup } from "../src/candidates";
 import { indexCatalog } from "../src/catalog";
-import { recommend, type Recommendation } from "../src/recommend";
+import { recommend } from "../src/recommend";
 import { media, seenSeries, series } from "./support/builders";
+import {
+  ANILIST,
+  candidate,
+  facts,
+  fromAnilist,
+  fromSimilar,
+  idsOf,
+  tagsOf,
+} from "./support/ranking";
 
 const ACTION: [string, number][] = [
   ["Action", 1],
   ["Swordplay", 0.9],
   ["Gore", 0.3],
 ];
-const idsOf = (recommendations: Recommendation[]): string[] =>
-  recommendations.map((r) => r.series.id);
 
 test("ranking follows crowd share, skips seen and off-catalog series, and explains each pick", () => {
   const catalog = indexCatalog(
@@ -48,7 +50,7 @@ test("ranking follows crowd share, skips seen and off-catalog series, and explai
   const { recommendations, topTags } = recommend({
     seen,
     catalog,
-    ...candidatesFromAnilist(lookups, catalog),
+    ...fromAnilist(lookups, catalog),
   });
   const [first, second] = recommendations;
 
@@ -64,36 +66,53 @@ test("ranking follows crowd share, skips seen and off-catalog series, and explai
   expect(topTags).toStrictEqual(["Action", "Swordplay", "Gore"]);
 });
 
-test("a dropped series lowers the taste score of look-alike candidates", () => {
+test("with AniList only, nothing falls back to Crunchyroll stars or categories", () => {
   const catalog = indexCatalog([
-    series("LIKED", { categories: ["Comedy"] }),
+    series("SEED", { categories: ["Drama"] }),
     series("QUIT", { categories: ["Horror"] }),
-    series("FUNNY"),
-    series("SCARY"),
+    series("PICK", { categories: ["Drama"], rating: 4.5 }),
   ]);
-  const scary = media({
-    crId: "SCARY",
-    tags: [
-      ["Horror", 1],
-      ["Comedy", 0.5],
-    ],
-  });
   const lookups = new Map<string, Lookup>([
     [
-      "LIKED",
+      "SEED",
       {
-        media: media({ tags: [["Comedy", 1]] }),
+        media: media(),
         recs: [
           {
             rating: 10,
-            media: media({ crId: "FUNNY", tags: [["Comedy", 1]] }),
+            media: media({ crId: "PICK", quality: null, tags: [["Drama", 1]] }),
           },
-          { rating: 10, media: scary },
         ],
       },
     ],
   ]);
-  const source = candidatesFromAnilist(lookups, catalog);
+  const source = fromAnilist(lookups, catalog);
+  const quit = seenSeries("QUIT", { status: "dropped", weight: -0.5 });
+  const alone = recommend({ seen: [seenSeries("SEED")], catalog, ...source });
+  const withQuit = recommend({
+    seen: [seenSeries("SEED"), quit],
+    catalog,
+    ...source,
+  });
+
+  expect(alone.recommendations[0]?.parts).toStrictEqual({
+    crowd: 1,
+    taste: 0,
+    quality: 0.5,
+  });
+  expect(alone.topTags).toStrictEqual([]);
+  // A dropped series is never a seed, so AniList is never asked for its tags.
+  expect(withQuit).toStrictEqual(alone);
+});
+
+test("with Crunchyroll on, a dropped series lowers the taste score of look-alike candidates", () => {
+  const catalog = indexCatalog([
+    series("LIKED", { categories: ["Comedy"] }),
+    series("QUIT", { categories: ["Horror"] }),
+    series("FUNNY", { categories: ["Comedy"] }),
+    series("SCARY", { categories: ["Horror", "Comedy"] }),
+  ]);
+  const source = fromSimilar(new Map([["LIKED", ["FUNNY", "SCARY"]]]), catalog);
   const liked = seenSeries("LIKED");
   const quit = seenSeries("QUIT", { status: "dropped", weight: -0.5 });
   const withQuit = recommend({ seen: [liked, quit], catalog, ...source });
@@ -105,7 +124,7 @@ test("a dropped series lowers the taste score of look-alike candidates", () => {
   expect(idsOf(withQuit.recommendations)).toStrictEqual(["FUNNY", "SCARY"]);
 });
 
-test("crunchyroll-only mode ranks similar series by list position, categories, and rating", () => {
+test("with Crunchyroll only, similar series rank by list position, categories, and rating", () => {
   const sports = { categories: ["Sports"], rating: 4.5, ratingCount: 900 };
   const catalog = indexCatalog([
     series("SEED", { categories: ["Sports"] }),
@@ -113,25 +132,35 @@ test("crunchyroll-only mode ranks similar series by list position, categories, a
     series("FIRST", sports),
     series("SECOND", sports),
     series("THIRD", { ...sports, categories: ["Music"] }),
+    series("UNRATED", { ...sports, rating: null }),
   ]);
-  const seen = [seenSeries("SEED"), seenSeries("SEEN2")];
+  // LEFT is no longer in the catalog, so it has no categories to add.
+  const seen = [seenSeries("SEED"), seenSeries("SEEN2"), seenSeries("LEFT")];
   const similar = new Map([
-    ["SEED", ["SEEN2", "FIRST", "SECOND", "REMOVED", "THIRD"]],
+    ["SEED", ["SEEN2", "FIRST", "SECOND", "REMOVED", "THIRD", "UNRATED"]],
   ]);
 
-  const source = candidatesFromSimilar(similar, catalog);
-  const { recommendations, topTags } = recommend({ seen, catalog, ...source });
+  const { recommendations, topTags } = recommend({
+    seen,
+    catalog,
+    ...fromSimilar(similar, catalog),
+  });
 
-  expect(idsOf(recommendations)).toStrictEqual(["FIRST", "SECOND", "THIRD"]);
+  expect(idsOf(recommendations)).toStrictEqual([
+    "FIRST",
+    "SECOND",
+    "THIRD",
+    "UNRATED",
+  ]);
   expect(recommendations[0]?.reasons).toStrictEqual({
     seeds: ["Title SEED"],
     tags: ["Sports"],
   });
-  expect(recommendations[0]?.parts.quality).toBe(0.9);
+  expect(recommendations.map((r) => r.parts.quality)).toStrictEqual([
+    0.9, 0.9, 0.9, 0.5,
+  ]);
   expect(recommendations[2]?.parts.taste).toBe(0);
   expect(topTags).toStrictEqual(["Sports"]);
-  const shares = source.candidates.map((c) => c.crowd[0]?.share ?? 0);
-  expect(shares.reduce((a, b) => a + b)).toBeCloseTo(1, 9);
 });
 
 test("the diversity rerank lifts a different kind of series above a near-duplicate", () => {
@@ -139,23 +168,22 @@ test("the diversity rerank lifts a different kind of series above a near-duplica
     ["SX", "SY", "X1", "X2", "X3", "Y1"].map((id) => series(id)),
   );
   const seen = [seenSeries("SX"), seenSeries("SY")];
-  const candidate = (crId: string, tag: string, share: number): Candidate => ({
+  const tagged = (crId: string, tag: string, share: number): Candidate => ({
     crId,
-    tags: new Map([[tag, 1]]),
-    quality: 0.8,
-    popularity: 0,
+    anilist: facts({ tags: tagsOf(tag) }),
     crowd: [{ seedId: "SX", share }],
   });
   const source = {
+    sources: ANILIST,
     seedTags: new Map([
-      ["SX", new Map([["x", 1]])],
-      ["SY", new Map([["y", 1]])],
+      ["SX", tagsOf("x")],
+      ["SY", tagsOf("y")],
     ]),
     candidates: [
-      candidate("X1", "x", 0.5),
-      candidate("X2", "x", 0.45),
-      candidate("X3", "x", 0.4),
-      candidate("Y1", "y", 0.44),
+      tagged("X1", "x", 0.5),
+      tagged("X2", "x", 0.45),
+      tagged("X3", "x", 0.4),
+      tagged("Y1", "y", 0.44),
     ],
   };
 
@@ -173,11 +201,10 @@ test("the limit caps the number of recommendations", () => {
     series("SEED"),
     ...ids.map((id) => series(id)),
   ]);
-  const similar = new Map([["SEED", ids]]);
   const { recommendations } = recommend({
     seen: [seenSeries("SEED")],
     catalog,
-    ...candidatesFromSimilar(similar, catalog),
+    ...fromSimilar(new Map([["SEED", ids]]), catalog),
   });
   expect(recommendations).toHaveLength(30);
   expect(new Set(idsOf(recommendations)).size).toBe(30);
@@ -203,32 +230,27 @@ test("a watched series is never recommended, even when it shaped no pick", () =>
     seen: [seenSeries("SEED")],
     watched: new Set(["WATCHED"]),
     catalog,
-    ...candidatesFromAnilist(lookups, catalog),
+    ...fromAnilist(lookups, catalog),
   });
   expect(idsOf(recommendations)).toStrictEqual(["NEW"]);
 });
 
 test("a candidate that no longer has a catalog entry is left out", () => {
   const catalog = indexCatalog([series("KEPT")]);
-  const candidate = (crId: string): Candidate => ({
-    crId,
-    tags: new Map(),
-    quality: 0.8,
-    popularity: 10,
-    crowd: [{ seedId: "SEED", share: 0.5 }],
-  });
   const { recommendations, topTags } = recommend({
     seen: [seenSeries("SEED")],
     catalog,
+    sources: ANILIST,
     seedTags: new Map(),
-    candidates: [candidate("KEPT"), candidate("REMOVED")],
+    candidates: [candidate("KEPT", 0.5), candidate("REMOVED", 0.5)],
   });
   expect(idsOf(recommendations)).toStrictEqual(["KEPT"]);
   expect(recommendations[0]?.parts).toStrictEqual({
     crowd: 1,
     taste: 0,
-    quality: 0.8,
+    quality: 0.5,
   });
+  expect(recommendations[0]?.reasons.tags).toStrictEqual([]);
   expect(topTags).toStrictEqual([]);
 });
 
@@ -236,15 +258,13 @@ test("a candidate whose seed is not a seen series is a programming error", () =>
   const catalog = indexCatalog([series("SEED"), series("PICK")]);
   const orphan: Candidate = {
     crId: "PICK",
-    tags: new Map(),
-    quality: 0.8,
-    popularity: 0,
     crowd: [{ seedId: "STRANGER", share: 1 }],
   };
   expect(() =>
     recommend({
       seen: [seenSeries("SEED")],
       catalog,
+      sources: ANILIST,
       seedTags: new Map(),
       candidates: [orphan],
     }),

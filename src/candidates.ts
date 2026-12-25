@@ -1,12 +1,5 @@
-import {
-  STAR_COUNT,
-  normalizeTitle,
-  type Catalog,
-  type CatalogSeries,
-} from "./catalog";
-import { categoryTags, sum, type Tags } from "./tags";
-
-const NEUTRAL_QUALITY = 0.5;
+import { normalizeTitle, type Catalog, type CatalogSeries } from "./catalog";
+import { sum, type Tags } from "./tags";
 
 /** An AniList entry, trimmed. The Crunchyroll keys exist only when AniList links to Crunchyroll. */
 export interface Media {
@@ -26,22 +19,26 @@ export interface Lookup {
   recs: { rating: number; media: Media }[];
 }
 
+/**
+ * Seed id to series id to share. A share is the fraction of the votes of one seed that point at one series.
+ * A seed is present only when the source answered for it, which means that it returned at least one catalog series. The shares of one seed add up to 1.
+ */
+export type Shares = Map<string, Map<string, number>>;
+
+/** What one source knows about a series. */
+export interface Facts {
+  tags: Tags;
+  /** From 0 to 1, or null when the source has no rating. */
+  quality: number | null;
+  popularity: number;
+}
+
 /** A series that could be recommended, with the share of each seed's votes that points at it. */
 export interface Candidate {
   crId: string;
-  tags: Tags;
-  quality: number;
-  popularity: number;
   crowd: { seedId: string; share: number }[];
-}
-
-type PoolCandidate = Omit<Candidate, "quality"> & { quality: number | null };
-
-/** Candidates from one data source, with the tags that the source knows for the seeds. */
-export interface CandidateSource {
-  /** Empty when the source has no tags. The profile then falls back to catalog categories. */
-  seedTags: Map<string, Tags>;
-  candidates: Candidate[];
+  /** Present only when AniList returned the series as a recommendation. */
+  anilist?: Facts;
 }
 
 /**
@@ -68,118 +65,123 @@ export function mapToCatalog(
   );
 }
 
-const catalogQuality = (series: CatalogSeries | undefined): number =>
-  series?.rating ? series.rating / STAR_COUNT : NEUTRAL_QUALITY;
+/**
+ * Spreads a total share of 1 over the votes of one seed, so a seed with huge vote counts weighs the same as a seed with few votes.
+ * @param votes - Series id and the weight of one vote, in vote order. Votes for one series add up.
+ * @returns Series id to share. The map is empty when there are no votes.
+ */
+function spread(votes: [string, number][]): Map<string, number> {
+  const total = sum(votes.map(([, weight]) => weight));
+  const shares = new Map<string, number>();
+  for (const [crId, weight] of votes) {
+    shares.set(crId, (shares.get(crId) ?? 0) + weight / total);
+  }
+  return shares;
+}
 
 /**
- * Starts an empty set of candidates that are created on first mention.
- * @returns `addShare` adds to the share that a seed already gave the candidate.
+ * Folds one AniList entry into what AniList knows about a series. Several AniList seasons can be one Crunchyroll series.
+ * @param facts - Keeps the strongest value of each tag, of the quality, and of the popularity.
+ * @param media - One season or entry that maps to the series.
  */
-function candidatePool(): {
-  candidateFor: (crId: string) => PoolCandidate;
-  addShare: (candidate: PoolCandidate, seedId: string, share: number) => void;
-  list: () => PoolCandidate[];
-} {
-  const pool = new Map<string, PoolCandidate>();
-  const candidateFor = (crId: string): PoolCandidate => {
-    const known = pool.get(crId);
+function mergeMedia(facts: Facts, media: Media): void {
+  for (const [name, value] of media.tags) {
+    facts.tags.set(name, Math.max(facts.tags.get(name) ?? 0, value));
+  }
+  if (media.quality !== null) {
+    facts.quality = Math.max(facts.quality ?? 0, media.quality);
+  }
+  facts.popularity = Math.max(facts.popularity, media.popularity);
+}
+
+/**
+ * Reads the shares of AniList user recommendations. The share of a recommendation is its rating divided by the positive ratings of the seed that are in the catalog.
+ * @param lookups - Seed id to its AniList data, or null for a seed that AniList does not know.
+ * @param catalog - Recommendations outside the catalog are dropped before the shares are computed.
+ * @returns The shares, what AniList knows about each series that it recommended, and the AniList tags of each seed that it knows.
+ */
+export function sharesFromAnilist(
+  lookups: Map<string, Lookup | null>,
+  catalog: Catalog,
+): { shares: Shares; facts: Map<string, Facts>; seedTags: Map<string, Tags> } {
+  const shares: Shares = new Map();
+  const facts = new Map<string, Facts>();
+  const seedTags = new Map<string, Tags>();
+  const factsFor = (crId: string): Facts => {
+    const known = facts.get(crId);
     if (known) return known;
-    const created: PoolCandidate = {
-      crId,
+    const created = {
       tags: new Map<string, number>(),
       quality: null,
       popularity: 0,
-      crowd: [],
     };
-    pool.set(crId, created);
+    facts.set(crId, created);
     return created;
   };
-  const addShare = (
-    candidate: PoolCandidate,
-    seedId: string,
-    share: number,
-  ): void => {
-    const entry = candidate.crowd.find((c) => c.seedId === seedId);
-    if (entry) entry.share += share;
-    else candidate.crowd.push({ seedId, share });
-  };
-  return { candidateFor, addShare, list: () => [...pool.values()] };
-}
-
-/**
- * Folds one AniList entry into a candidate. Several AniList seasons can be one Crunchyroll series.
- * @param candidate - Keeps the strongest value of each tag, of the quality, and of the popularity.
- * @param media - One season or entry that maps to the candidate.
- */
-function mergeMedia(candidate: PoolCandidate, media: Media): void {
-  for (const [name, value] of media.tags) {
-    candidate.tags.set(name, Math.max(candidate.tags.get(name) ?? 0, value));
-  }
-  if (media.quality !== null) {
-    candidate.quality = Math.max(candidate.quality ?? 0, media.quality);
-  }
-  candidate.popularity = Math.max(candidate.popularity, media.popularity);
-}
-
-/**
- * Builds candidates from AniList user recommendations.
- * Each seed spreads a total share of 1 over its recommendations, so a seed with huge vote counts weighs the same as a seed with few votes.
- * @param lookups - Seed id to its AniList data, or null for a seed that AniList does not know.
- * @param catalog - Recommendations outside the catalog are dropped. A candidate with no AniList score takes its quality from the Crunchyroll rating.
- * @returns The candidates and the AniList tags of each seed.
- */
-export function candidatesFromAnilist(
-  lookups: Map<string, Lookup | null>,
-  catalog: Catalog,
-): CandidateSource {
-  const pool = candidatePool();
-  const seedTags = new Map<string, Tags>();
   for (const [seedId, lookup] of lookups) {
     if (!lookup) continue;
     seedTags.set(seedId, new Map(lookup.media.tags));
-    const positive = lookup.recs.filter((rec) => rec.rating > 0);
-    const total = sum(positive.map((rec) => rec.rating));
-    for (const rec of positive) {
-      const series = mapToCatalog(rec.media, catalog);
+    const votes: [string, number][] = [];
+    for (const { rating, media } of lookup.recs) {
+      const series = rating > 0 ? mapToCatalog(media, catalog) : undefined;
       if (!series) continue;
-      const candidate = pool.candidateFor(series.id);
-      mergeMedia(candidate, rec.media);
-      pool.addShare(candidate, seedId, rec.rating / total);
+      mergeMedia(factsFor(series.id), media);
+      votes.push([series.id, rating]);
     }
+    if (votes.length) shares.set(seedId, spread(votes));
   }
-  const candidates = pool.list().map((c) => ({
-    ...c,
-    quality: c.quality ?? catalogQuality(catalog.byId.get(c.crId)),
-  }));
-  return { seedTags, candidates };
+  return { shares, facts, seedTags };
 }
 
 /**
- * Builds candidates from Crunchyroll "similar series" lists, for runs that cannot reach AniList.
- * @param similar - Seed id to similar series ids, best first. A higher position earns a larger share of the seed.
- * @param catalog - Supplies categories as tags and the star rating as quality. Ids outside the catalog are dropped.
- * @returns The candidates, with no seed tags.
+ * Reads the shares of Crunchyroll "similar series" lists. This source sends nothing outside Crunchyroll.
+ * @param similar - Seed id to similar series ids, best first. The vote of a position is 1 divided by the position.
+ * @param catalog - Ids outside the catalog are dropped before the shares are computed.
+ * @returns The shares of each seed that has a similar series in the catalog.
  */
-export function candidatesFromSimilar(
+export function sharesFromSimilar(
   similar: Map<string, string[]>,
   catalog: Catalog,
-): CandidateSource {
-  const pool = candidatePool();
+): Shares {
+  const shares: Shares = new Map();
   for (const [seedId, ids] of similar) {
-    const known = ids
-      .map((id) => catalog.byId.get(id))
-      .filter((series) => series !== undefined);
-    const total = sum(known.map((_, rank) => 1 / (rank + 1)));
-    known.forEach((series, rank) => {
-      const candidate = pool.candidateFor(series.id);
-      candidate.tags = categoryTags(series);
-      candidate.popularity = series.ratingCount;
-      pool.addShare(candidate, seedId, 1 / (rank + 1) / total);
-    });
+    const votes = ids
+      .filter((id) => catalog.byId.has(id))
+      .map((id, rank) => [id, 1 / (rank + 1)] satisfies [string, number]);
+    if (votes.length) shares.set(seedId, spread(votes));
   }
-  const candidates = pool.list().map((c) => ({
-    ...c,
-    quality: catalogQuality(catalog.byId.get(c.crId)),
-  }));
-  return { seedTags: new Map(), candidates };
+  return shares;
+}
+
+/**
+ * Merges the shares of the sources that ran into candidates.
+ * For each seed, a candidate gets the mean of its shares over the sources that answered for the seed. A source that answered and does not list the candidate gave it no votes, so it counts as 0. The merged shares of one seed still add up to 1.
+ * @param seedIds - The seeds in ranking order. The order decides which of two equal candidates comes first, so it must not depend on which answer arrived first. Shares of other seeds are ignored.
+ * @param sources - The shares of each source.
+ * @param facts - What AniList knows about the series that it recommended.
+ * @returns One candidate for each series that a source lists, in order of first mention.
+ */
+export function mergeShares(
+  seedIds: string[],
+  sources: Shares[],
+  facts = new Map<string, Facts>(),
+): Candidate[] {
+  const crowds = new Map<string, Candidate["crowd"]>();
+  for (const seedId of seedIds) {
+    const answers = sources.flatMap((shares) => {
+      const answer = shares.get(seedId);
+      return answer ? [answer] : [];
+    });
+    const merged = new Map<string, number>();
+    for (const [crId, share] of answers.flatMap((answer) => [...answer])) {
+      merged.set(crId, (merged.get(crId) ?? 0) + share / answers.length);
+    }
+    for (const [crId, share] of merged) {
+      crowds.set(crId, [...(crowds.get(crId) ?? []), { seedId, share }]);
+    }
+  }
+  return [...crowds].map(([crId, crowd]) => {
+    const anilist = facts.get(crId);
+    return { crId, crowd, ...(anilist && { anilist }) };
+  });
 }
