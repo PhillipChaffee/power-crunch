@@ -163,6 +163,17 @@ test("both-sources: AniList and Crunchyroll together, with the watch history", a
   expect(report.cachedKeys).toBeGreaterThan(5);
 });
 
+test("bookmark-text: the text of the bookmark runs like the readable script", async () => {
+  const [readable, report] = await Promise.all([
+    visit("bookmark-text-readable", "?history=up"),
+    visit("bookmark-text", "?history=up&bookmark"),
+  ]);
+  expectReadOnly(report.requests);
+  expectCards(report);
+  expect(report.cards).toStrictEqual(readable.cards);
+  expect(lines(report.requests)).toStrictEqual(lines(readable.requests));
+});
+
 test("anilist-only: no similar list is read", async () => {
   const report = await visit("anilist-only", "?history=up&off=crunchyroll");
   expectReadOnly(report.requests);

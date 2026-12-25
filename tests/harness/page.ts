@@ -72,6 +72,10 @@ const [crunchyroll, anilist] = await Promise.all([
   readJson("crunchyroll"),
   readJson("anilist"),
 ]);
+// With "bookmark" in the query, the page runs the text of the bookmark itself and not the readable script.
+const bookmark = params.has("bookmark")
+  ? await (await fetch("/dist/bookmarklet.txt")).text()
+  : null;
 
 const backend = createFakeBackend(
   {
@@ -101,7 +105,9 @@ for (const [source, pref] of Object.entries(SOURCE_PREFS)) {
   if (params.getAll("off").includes(source)) localStorage.setItem(pref, "no");
 }
 
-const runBookmarklet = (): Promise<unknown> =>
+const overlay = (): ShadowRoot | null =>
+  document.getElementById(HOST_ID)?.shadowRoot ?? null;
+const loadScript = (): Promise<unknown> =>
   new Promise((resolve, reject) => {
     const script = Object.assign(document.createElement("script"), {
       src: "/dist/power-crunch.js",
@@ -110,9 +116,15 @@ const runBookmarklet = (): Promise<unknown> =>
     });
     document.head.append(script);
   });
+// A click on a real bookmark navigates to its `javascript:` URL, which runs later. Each click opens or closes the dashboard.
+const clickBookmark = async (url: string): Promise<void> => {
+  const wasOpen = overlay() !== null;
+  location.href = url;
+  await waitUntil(() => (overlay() !== null) !== wasOpen);
+};
+const runBookmarklet = (): Promise<unknown> =>
+  bookmark === null ? loadScript() : clickBookmark(bookmark);
 
-const overlay = (): ShadowRoot | null =>
-  document.getElementById(HOST_ID)?.shadowRoot ?? null;
 const openOverlay = (): ShadowRoot => {
   const root = overlay();
   if (!root) throw new Error("The dashboard is not open");
