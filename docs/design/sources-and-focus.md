@@ -7,7 +7,7 @@ Each rule has one of two labels.
 - **Decided** means that the owner agreed to the rule.
 - **Default** means that the rule fills a gap that nobody discussed. A default stands until someone objects.
 
-The controls on the dashboard are not decided. The section "What is still open" lists them.
+The section "The controls on the dashboard" records the choices for the controls.
 
 ## The two changes
 
@@ -38,7 +38,7 @@ These parts were discussed and are out of scope. All are **Decided**.
 | On      | Off         | Shares, tags, quality, and popularity come from AniList only                                     | Decided |
 | Off     | On          | They come from Crunchyroll only. Nothing is sent outside Crunchyroll                             | Decided |
 | On      | On          | Both sources run, and the merge rules below combine them                                         | Decided |
-| Off     | Off         | No source can run. The dashboard shows a notice that asks the user to choose at least one source | Default |
+| Off     | Off         | No source can run. The dashboard shows a notice that asks the user to choose at least one source | Decided |
 
 **AniList only is strict.** Today the AniList path uses Crunchyroll stars when AniList has no score, and Crunchyroll categories when AniList has no tags for a seen series. Both fallbacks go away in this state. A candidate with no AniList score gets a quality of 0.5.
 
@@ -95,6 +95,14 @@ Details for each rule follow.
 - In a state with one source, quality keeps the scale that it has today, which is `score / 100` or `stars / 5`. This point is a **Default**.
 
 **Popularity.** AniList counts the users that list a series. Crunchyroll counts ratings. The existing log formula already puts one source on a scale from 0 to 1, so the formula runs one time for each source.
+
+**Which values a candidate has.** These points are **Default**.
+
+- When Crunchyroll is on, every candidate has Crunchyroll values, because every candidate is in the catalog. The values are its categories, its stars, and its rating count.
+- A candidate has AniList values only when AniList returned it as a recommendation.
+- The rank for quality is a midrank. A rating that ties with others gets the middle of the tied positions, so the mean rank is 0.5, the same value that a missing rating gets.
+- The tags in the reason line of a card and the top tags in the summary come from AniList when the candidate or the profile has AniList tags. Otherwise they come from Crunchyroll categories.
+- The diversity pass compares two candidates in each kind of tag that both have, and averages the results.
 
 ### When AniList cannot be reached
 
@@ -161,6 +169,24 @@ The table shows how many of the top 10 picks were direct recommendations of the 
 
 Scaling every weight by 10 and by 0.01 returned the same 30 picks in the same order, so a small `S` does no harm.
 
+## The controls on the dashboard
+
+The owner chose each control from drawn options. All four choices are **Decided**.
+
+| Question                               | Choice                                                                                                                                                                |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where the source checkboxes go         | One settings row under the header. The row holds the show picker, the two source checkboxes, and the history checkbox. The header keeps the title and the two buttons |
+| How the user selects a series          | A searchable list in the settings row, and the series names in the reason line of each card                                                                           |
+| What a focused run shows               | A banner in place of the summary line, with the poster, "More like {title}", and a "Back to all shows" button                                                         |
+| What happens when both sources are off | A notice. Both checkboxes can be empty                                                                                                                                |
+
+Details that follow from the choices:
+
+- The line that names the engine goes away, because the checkboxes show the sources. A line appears only when AniList is on and cannot be reached.
+- The searchable list opens with every series, grouped as Favorites, Watching, Completed, Planned, and Dropped. Typing narrows the list to the titles that contain the text. The first entry is "All my shows".
+- **Default.** The searchable list is written in this repository and uses no library. The bookmark has no runtime packages, loads no remote script, and is built without a bundler, and the README says so.
+- **Default.** Both source checkboxes are on the first time the dashboard opens. Each setting is saved, as the history setting is.
+
 ## How the two changes fit together
 
 - The two changes share code for a control in the header, for the restart of the run, and for the key of the "last result" cache.
@@ -179,15 +205,6 @@ The work ships as two pull requests. The source checkboxes come first, because t
 Each step includes unit tests, a browser scenario where the dashboard changes, and a rebuilt `dist/`.
 
 ## What is still open
-
-### The controls on the dashboard
-
-The owner agreed to a "Recommend from" list as the working choice for the focus control, and then asked to see mockups before the decision. These points are open.
-
-- Where the two source checkboxes go, and what form they take.
-- How the user selects a series.
-- What the dashboard shows while a series is selected, and how the user returns to all series.
-- What happens when the user turns off both sources. The default is the notice in the table of states.
 
 ### Facts that are not measured
 
