@@ -142,8 +142,8 @@ test("each combination of the settings keeps its own last result", async () => {
   expect(view.cardTitles()).toStrictEqual(crunchyrollOnly);
   expect(cacheKeys(page).filter((k) => k.includes("lastResult"))).toStrictEqual(
     [
-      "powerCrunch:2:lastResult:watchlist:anilist+crunchyroll",
-      "powerCrunch:2:lastResult:watchlist:crunchyroll",
+      "powerCrunch:3:lastResult:watchlist:anilist+crunchyroll",
+      "powerCrunch:3:lastResult:watchlist:crunchyroll",
     ],
   );
 });

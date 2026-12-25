@@ -2,7 +2,7 @@
 'use strict';
 // ---- cache ----
 const FAMILY = "powerCrunch:";
-const PREFIX = `${FAMILY}2:`;
+const PREFIX = `${FAMILY}3:`;
 function createCache(storage, now = () => Date.now()) {
     const read = (key) => {
         try {
