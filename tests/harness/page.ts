@@ -8,42 +8,27 @@ import {
   type FakeRequest,
   type Fixtures,
 } from "../support/fake-backend.js";
+import {
+  TOGGLES,
+  openOverlay,
+  overlay,
+  picker,
+  settled,
+  snapshot,
+  visibleText,
+  waitUntil,
+  within,
+  type Snapshot,
+} from "./snapshot.js";
 
-const HOST_ID = "power-crunch-host";
-const POLL_MS = 50;
-
-/** One recommendation card as the user sees it. */
-export interface CardSnapshot {
-  title: string | null;
-  href: string | null;
-  poster: string | null;
-  meta: string | null;
-  rating: string | null;
-  litStars: string | null;
-  score: number;
-  barWidth: string;
-  reasons: (string | null)[];
-}
-
-/** The dashboard as the user sees it. */
-export interface Snapshot {
-  status: string | null;
-  summary: string | null;
-  notice: string | null;
-  noticeLink: string | null;
-  /** The text of each header part, in order. */
-  header: (string | null)[];
-  /** The labels of the settings row that are checked, in row order. */
-  checked: (string | null)[];
-  /** The labels of the settings row that are not checked, in row order. */
-  unchecked: (string | null)[];
-  buttons: (string | null)[];
-  cards: CardSnapshot[];
-  injectedStyleOrScript: number;
-  styleSheets: number;
-  cachedKeys: number;
-  foreignKeys: number;
-}
+/** The dashboard after one step, or `closed` when the step closed it. */
+export type StepReport = (Snapshot | { closed: true }) & {
+  step: string;
+  /** The requests that the step led to. */
+  requests: string[];
+  /** The time from the step to the first card or notice of the run that it started. Chrome runs the page on virtual time, so only the waits of the code count. */
+  firstPicksMs: number;
+};
 
 /** What one scenario reports back. */
 export interface Report extends Snapshot {
@@ -62,6 +47,8 @@ export interface Report extends Snapshot {
     requests: string[];
     savedSources: (string | null)[];
   };
+  /** What shows after each "do" step of the query, in order. */
+  steps?: StepReport[];
   requests: (Omit<FakeRequest, "headers"> & { authorization: string | null })[];
 }
 
@@ -105,8 +92,6 @@ for (const [source, pref] of Object.entries(SOURCE_PREFS)) {
   if (params.getAll("off").includes(source)) localStorage.setItem(pref, "no");
 }
 
-const overlay = (): ShadowRoot | null =>
-  document.getElementById(HOST_ID)?.shadowRoot ?? null;
 const loadScript = (): Promise<unknown> =>
   new Promise((resolve, reject) => {
     const script = Object.assign(document.createElement("script"), {
@@ -125,96 +110,7 @@ const clickBookmark = async (url: string): Promise<void> => {
 const runBookmarklet = (): Promise<unknown> =>
   bookmark === null ? loadScript() : clickBookmark(bookmark);
 
-const openOverlay = (): ShadowRoot => {
-  const root = overlay();
-  if (!root) throw new Error("The dashboard is not open");
-  return root;
-};
-const within = (root: ParentNode, selector: string): HTMLElement => {
-  const element = root.querySelector<HTMLElement>(selector);
-  if (!element) throw new Error(`Nothing matches ${selector}`);
-  return element;
-};
-const visibleText = (selector: string): string | null => {
-  const element = overlay()?.querySelector<HTMLElement>(selector);
-  return element && !element.hidden ? element.textContent : null;
-};
-const settled = (): boolean =>
-  overlay() !== null &&
-  visibleText(".progress") === null &&
-  (Boolean(visibleText(".notice")) ||
-    overlay()?.querySelector(".card") !== null);
 const requestCount = (): number => backend.requests.length;
-
-/**
- * Waits until the page reaches a state.
- * @param condition - Checked every 50 ms. Chrome runs the page on virtual time, so the wait costs no real time.
- */
-async function waitUntil(condition: () => boolean): Promise<void> {
-  while (!condition()) {
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-  }
-}
-
-/**
- * Reads one card.
- * @param card - The card element.
- * @returns The text and attributes that a user can see or follow.
- */
-function cardSnapshot(card: HTMLElement): CardSnapshot {
-  const title = within(card, ".title");
-  return {
-    title: title.textContent,
-    href: title.getAttribute("href"),
-    poster: card.querySelector("img.poster")?.getAttribute("src") ?? null,
-    meta: within(card, ".meta").textContent,
-    rating: card.querySelector(".rating-value")?.textContent ?? null,
-    litStars:
-      card.querySelector<HTMLElement>(".stars .lit")?.style.width ?? null,
-    score: Number(within(card, ".score span").textContent),
-    barWidth: within(card, ".fill").style.width,
-    reasons: [...card.querySelectorAll(".reason")].map(
-      (reason) => reason.textContent,
-    ),
-  };
-}
-
-/**
- * Reads the open dashboard and the state of `localStorage`.
- * @returns What the user sees, and counts that show how the dashboard is built.
- */
-function snapshot(): Snapshot {
-  const root = openOverlay();
-  const keys = Object.keys(localStorage);
-  const cached = keys.filter((key) => key.startsWith("powerCrunch:"));
-  const toggles = [...root.querySelectorAll(".settings .toggle")];
-  const labelsWhere = (checked: boolean): (string | null)[] =>
-    toggles
-      .filter(
-        (toggle) => within(toggle, "input").matches(":checked") === checked,
-      )
-      .map((toggle) => toggle.textContent);
-  return {
-    status: visibleText(".status"),
-    summary: visibleText(".summary"),
-    notice: visibleText(".notice"),
-    noticeLink:
-      root.querySelector<HTMLAnchorElement>(".notice a")?.href ?? null,
-    header: [...root.querySelectorAll("header > *")].map(
-      (part) => part.textContent,
-    ),
-    checked: labelsWhere(true),
-    unchecked: labelsWhere(false),
-    buttons: [...root.querySelectorAll("button")].map(
-      (button) => button.textContent,
-    ),
-    cards: [...root.querySelectorAll<HTMLElement>(".card")].map(cardSnapshot),
-    injectedStyleOrScript: root.querySelectorAll("style, script").length,
-    styleSheets: root.adoptedStyleSheets.length,
-    cachedKeys: cached.length,
-    foreignKeys: keys.length - cached.length,
-  };
-}
 
 /**
  * Closes the dashboard, opens it again, and records what shows before the first answer.
@@ -250,12 +146,12 @@ async function refresh(): Promise<
   await waitUntil(settled);
   const afterRefresh = {
     cards: snapshot().cards.length,
-    hosts: document.querySelectorAll(`#${HOST_ID}`).length,
+    hosts: document.querySelectorAll("#power-crunch-host").length,
   };
   await runBookmarklet();
   return {
     afterRefresh,
-    closedBySecondClick: document.getElementById(HOST_ID) === null,
+    closedBySecondClick: overlay() === null,
   };
 }
 
@@ -268,7 +164,7 @@ async function toggle(
   label: string,
 ): Promise<NonNullable<Report["afterToggle"]>> {
   const before = requestCount();
-  const box = [...openOverlay().querySelectorAll(".settings .toggle")].find(
+  const box = [...openOverlay().querySelectorAll(TOGGLES)].find(
     (candidate) => candidate.textContent === label,
   );
   if (!box) throw new Error(`No checkbox is labelled ${label}`);
@@ -289,6 +185,71 @@ async function toggle(
   };
 }
 
+const press = (key: string): void => {
+  const init = { key, bubbles: true, composed: true, cancelable: true };
+  picker().dispatchEvent(new KeyboardEvent("keydown", init));
+};
+// What a user can do to the dashboard, by the name that a "do" step of the query uses. A step is "name:argument".
+const ACTIONS: Record<string, (argument: string) => unknown> = {
+  type: (text) => {
+    picker().focus();
+    picker().value = text;
+    const init = { bubbles: true, composed: true, data: text };
+    picker().dispatchEvent(new InputEvent("input", init));
+  },
+  press,
+  click: (text) => {
+    const button = [...openOverlay().querySelectorAll("button")].find(
+      (candidate) => candidate.textContent === text,
+    );
+    if (!button) throw new Error(`No button says ${text}`);
+    button.click();
+  },
+  option: (text) => {
+    const option = [...openOverlay().querySelectorAll("[role=option]")].find(
+      (candidate) => candidate.textContent === text,
+    );
+    if (!option) throw new Error(`The list has no entry ${text}`);
+    for (const type of ["mousedown", "mouseup", "click"]) {
+      option.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+    }
+  },
+  check: (label) => {
+    const box = [...openOverlay().querySelectorAll(TOGGLES)].find(
+      (candidate) => candidate.textContent === label,
+    );
+    if (!box) throw new Error(`No checkbox is labelled ${label}`);
+    within(box, "input").click();
+  },
+  bookmark: runBookmarklet,
+};
+
+/**
+ * Does one step of a scenario and waits for the dashboard that it leads to.
+ * @param step - The action and its argument, as "name:argument".
+ * @returns What the dashboard shows then, the requests since the step, and the time to the first card or notice.
+ */
+async function act(step: string): Promise<StepReport> {
+  const [name = "", ...argument] = step.split(":");
+  const before = requestCount();
+  const started = performance.now();
+  await ACTIONS[name]?.(argument.join(":"));
+  const answered = (): boolean =>
+    visibleText(".notice") !== null ||
+    overlay()?.querySelector(".card") !== null;
+  await waitUntil(() => overlay() === null || answered(), 1);
+  const firstPicksMs = Math.round(performance.now() - started);
+  await waitUntil(() => overlay() === null || settled());
+  return {
+    step,
+    requests: backend.requests
+      .slice(before)
+      .map((r) => `${r.method} ${r.host}${r.path}`),
+    firstPicksMs,
+    ...(overlay() ? snapshot() : { closed: true }),
+  };
+}
+
 const report: Partial<Report> = { scenario: location.search };
 try {
   await runBookmarklet();
@@ -298,6 +259,9 @@ try {
   if (params.has("rerun")) Object.assign(report, await refresh());
   for (const label of params.getAll("toggle")) {
     report.afterToggle = await toggle(label);
+  }
+  for (const step of params.getAll("do")) {
+    report.steps = [...(report.steps ?? []), await act(step)];
   }
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? "") : String(error);

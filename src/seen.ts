@@ -18,7 +18,7 @@ const FAVORITE_BOOST = 1.5;
  * How many times more the selected series counts than all other series together, and how the dashboard says it.
  * The number and the word are kept together, so that one cannot change without the other.
  */
-const FOCUS = { share: 2, saidAs: "twice" };
+export const FOCUS = { share: 2, saidAs: "twice" };
 
 export type Status = "completed" | "watching" | "planned" | "dropped";
 

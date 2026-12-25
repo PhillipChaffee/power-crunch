@@ -71,7 +71,7 @@ test("a run on Crunchyroll reads the lists, asks both sources, and shows ranked 
     "device-from-cookie",
   );
   expect(cacheKeys(page)).toContain(
-    "powerCrunch:3:lastResult:history:anilist+crunchyroll",
+    "powerCrunch:4:lastResult:history:anilist+crunchyroll",
   );
 });
 
@@ -92,7 +92,7 @@ test("without the history setting, watched series are hidden but do not shape th
     "uuid-from-crypto",
   );
   expect(cacheKeys(page)).toContain(
-    "powerCrunch:3:lastResult:watchlist:anilist+crunchyroll",
+    "powerCrunch:4:lastResult:watchlist:anilist+crunchyroll",
   );
 });
 
@@ -119,7 +119,7 @@ test("with only Crunchyroll on, nothing is sent to AniList", async () => {
   expect(view.text(".status")).toBeNull();
   expect(view.checkbox(LABELS.anilist).checked).toBe(false);
   expect(cacheKeys(page)).toContain(
-    "powerCrunch:3:lastResult:history:crunchyroll",
+    "powerCrunch:4:lastResult:history:crunchyroll",
   );
 });
 
@@ -134,7 +134,7 @@ test("with only AniList on, no similar list is read", async () => {
   expect(toAnilist(requests).length).toBeGreaterThan(0);
   expect(view.cardTitles().length).toBeGreaterThanOrEqual(10);
   expect(view.checkbox(LABELS.crunchyroll).checked).toBe(false);
-  expect(cacheKeys(page)).toContain("powerCrunch:3:lastResult:history:anilist");
+  expect(cacheKeys(page)).toContain("powerCrunch:4:lastResult:history:anilist");
 });
 
 test("with no source on, the dashboard asks for one and sends nothing", async () => {

@@ -2,7 +2,7 @@
 'use strict';
 // ---- cache ----
 const FAMILY = "powerCrunch:";
-const PREFIX = `${FAMILY}3:`;
+const PREFIX = `${FAMILY}4:`;
 function createCache(storage, now = () => Date.now()) {
     const read = (key) => {
         try {
@@ -607,8 +607,11 @@ function recommend(input) {
         reasons: {
             seeds: [...candidate.crowd]
                 .sort(byDescending(pull))
-                .slice(0, SCORING.reasonCount)
-                .map(({ seedId }) => seedOf(seedId).title),
+                .flatMap(({ seedId }) => {
+                const { id, title } = seedOf(seedId);
+                return title ? [{ id, title }] : [];
+            })
+                .slice(0, SCORING.reasonCount),
             tags: strongest(sharedTags(facts), SCORING.reasonCount),
         },
     }));
@@ -749,6 +752,32 @@ function settingsKey(settings) {
     const lists = settings.useHistory ? "history" : "watchlist";
     const sources = SOURCE_NAMES.filter((name) => settings[name]);
     return `${lists}:${sources.join("+")}`;
+}
+
+// ---- shows ----
+const STATUS_NAMES = {
+    completed: "Completed",
+    watching: "Watching",
+    planned: "Planned",
+    dropped: "Dropped",
+};
+function listShows(seen, catalog) {
+    return seen.flatMap(({ id, title, status, favorite }) => {
+        const series = catalog.byId.get(id);
+        const poster = series?.poster ?? null;
+        const categories = series?.categories ?? [];
+        return title ? [{ id, title, status, favorite, poster, categories }] : [];
+    });
+}
+function standingOf(seen, shows, focus) {
+    const show = shows.find(({ id }) => id === focus?.id);
+    return show
+        ? {
+            show,
+            others: seen.length - 1,
+            alone: weightOfOthers(seen, show.id) === 0,
+        }
+        : null;
 }
 
 // ---- anilist ----
@@ -1001,17 +1030,269 @@ function anilistRounds(deps, seeds) {
     return { rounds, lookups, lookUp };
 }
 
-// ---- ui ----
-const HOST_ID = "power-crunch-host";
-const CLOSE_EVENT = "power-crunch:close";
+// ---- card ----
 const STARS = "★★★★★";
 const PERCENT = 100;
-const STATUS_LABELS = [
-    ["completed", "Completed"],
-    ["watching", "Watching"],
-    ["planned", "Planned"],
-    ["dropped", "Dropped"],
+const percent = (fraction) => Math.round(Math.min(1, Math.max(0, fraction)) * PERCENT);
+function posterBox(h, source) {
+    return source
+        ? h("img", { className: "poster", src: source, alt: "", loading: "lazy" })
+        : h("div", { className: "poster" });
+}
+function stars(h, rating) {
+    const lit = h("span", { className: "lit", textContent: STARS });
+    lit.style.width = `${String((Math.min(rating, STAR_COUNT) / STAR_COUNT) * PERCENT)}%`;
+    return h("p", { className: "rating", title: "Crunchyroll star rating" }, [
+        h("span", { className: "stars", textContent: STARS }, [lit]),
+        h("span", { className: "rating-value", textContent: rating.toFixed(1) }),
+    ]);
+}
+function reasonLines(h, reasons) {
+    const names = reasons.seeds.flatMap(({ id, title }, i) => [
+        ...(i ? [", "] : []),
+        h("button", {
+            type: "button",
+            className: "seed",
+            value: id,
+            textContent: title,
+            disabled: true,
+        }),
+    ]);
+    return [
+        ...(names.length ? [["Because you watched ", ...names]] : []),
+        ...(reasons.tags.length ? [[`Tags: ${reasons.tags.join(", ")}`]] : []),
+    ].map((line) => h("p", { className: "reason" }, line));
+}
+function card(h, recommendation) {
+    const { series, score, parts, reasons } = recommendation;
+    const fill = h("div", { className: "fill" });
+    fill.style.width = `${String(percent(score))}%`;
+    const meta = [
+        series.year,
+        series.episodeCount && `${String(series.episodeCount)} episodes`,
+    ]
+        .filter(Boolean)
+        .join(" · ");
+    const scoreTitle = `Crowd ${String(percent(parts.crowd))}, taste ${String(percent(parts.taste))}, quality ${String(percent(parts.quality))}`;
+    return h("article", { className: "card" }, [
+        posterBox(h, series.poster),
+        h("div", { className: "body" }, [
+            h("a", {
+                className: "title",
+                href: `/series/${encodeURIComponent(series.id)}/${encodeURIComponent(series.slug)}`,
+                target: "_blank",
+                rel: "noopener",
+                title: series.description,
+                textContent: series.title,
+            }),
+            h("p", { className: "meta", textContent: meta }),
+            ...(series.rating ? [stars(h, series.rating)] : []),
+            h("div", { className: "score", title: scoreTitle }, [
+                h("div", { className: "bar" }, [fill]),
+                h("span", { textContent: String(percent(score)) }),
+            ]),
+            ...reasonLines(h, reasons),
+        ]),
+    ]);
+}
+
+// ---- banner ----
+const CATEGORY_COUNT = 3;
+function swayOf(standing) {
+    return standing.alone
+        ? "It is the only show that shapes these picks."
+        : `It counts ${FOCUS.saidAs} as much as your other ${String(standing.others)} shows together.`;
+}
+function bannerParts(h, show, standing) {
+    const facts = [
+        STATUS_NAMES[show.status],
+        show.favorite && "Favorite",
+        show.categories.slice(0, CATEGORY_COUNT).join(", "),
+    ].filter(Boolean);
+    return [
+        posterBox(h, show.poster),
+        h("div", {}, [
+            h("p", { className: "more", textContent: `More like ${show.title}` }),
+            h("p", { textContent: facts.join(" · ") }),
+            ...(standing ? [h("p", { textContent: swayOf(standing) })] : []),
+        ]),
+    ];
+}
+
+// ---- dom ----
+function builder(doc) {
+    return (tag, props = {}, children = []) => {
+        const element = Object.assign(doc.createElement(tag), props);
+        element.append(...children);
+        return element;
+    };
+}
+
+// ---- picker ----
+const ALL_SHOWS = "All my shows";
+const INPUT_ID = "pc-from";
+const LIST_ID = "pc-shows";
+const ROLE = "role";
+const EXPANDED = "aria-expanded";
+const MARKED = "aria-activedescendant";
+const STEPS = { ArrowDown: 1, ArrowUp: -1 };
+const GROUP_NAMES = { favorite: "Favorites", ...STATUS_NAMES };
+const GROUP_ORDER = [
+    "favorite",
+    "watching",
+    "completed",
+    "planned",
+    "dropped",
 ];
+function groupsFor(shows, query) {
+    const needle = query.trim().toLowerCase();
+    const hits = shows
+        .filter((show) => show.title.toLowerCase().includes(needle))
+        .sort((a, b) => a.title.localeCompare(b.title));
+    return GROUP_ORDER.map((group) => [
+        GROUP_NAMES[group],
+        hits.filter((show) => (show.favorite ? "favorite" : show.status) === group),
+    ]).filter(([, listed]) => listed.length);
+}
+function listContent(h, groups, option) {
+    return [
+        option(null),
+        ...groups.map(([name, listed]) => {
+            const heading = h("div", { className: "heading", textContent: name });
+            const group = h("div", {}, [heading, ...listed.map(option)]);
+            heading.setAttribute("aria-hidden", "true");
+            group.setAttribute(ROLE, "group");
+            group.setAttribute("aria-label", name);
+            return group;
+        }),
+        ...(groups.length
+            ? []
+            : [h("div", { className: "none", textContent: "No show matches." })]),
+    ];
+}
+function pickerParts(h) {
+    const input = h("input", {
+        id: INPUT_ID,
+        type: "text",
+        autocomplete: "off",
+        disabled: true,
+    });
+    const list = h("div", { id: LIST_ID, className: "list", hidden: true });
+    input.setAttribute(ROLE, "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-controls", LIST_ID);
+    input.setAttribute(EXPANDED, "false");
+    list.setAttribute(ROLE, "listbox");
+    list.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+    });
+    const element = h("span", { className: "picker" }, [
+        h("label", {
+            className: "label",
+            htmlFor: INPUT_ID,
+            textContent: "Recommend from",
+        }),
+        h("span", { className: "combo" }, [input, list]),
+    ]);
+    return { input, list, element };
+}
+function showMark(input, entries, marked) {
+    input.removeAttribute(MARKED);
+    entries.forEach(({ node }, i) => {
+        node.setAttribute("aria-selected", String(i === marked));
+        if (i !== marked)
+            return;
+        input.setAttribute(MARKED, node.id);
+        node.scrollIntoView({ block: "nearest" });
+    });
+}
+function listenTo(input, actions) {
+    input.addEventListener("focus", () => {
+        input.select();
+        actions.open("");
+    });
+    input.addEventListener("input", () => {
+        actions.open(input.value);
+    });
+    input.addEventListener("blur", actions.close);
+    input.addEventListener("keydown", (event) => {
+        const step = STEPS[event.key];
+        if (event.key === "Escape") {
+            event.stopPropagation();
+            actions.close();
+            input.blur();
+        }
+        else if (step) {
+            event.preventDefault();
+            actions.move(step);
+        }
+        else if (event.key === "Enter") {
+            actions.pickMarked();
+        }
+    });
+}
+function createPicker(h, onPick) {
+    const { input, list, element } = pickerParts(h);
+    let choice = null;
+    let shows = [];
+    let entries = [];
+    let marked = -1;
+    const nameOf = (focus) => focus?.title ?? ALL_SHOWS;
+    const mark = (index) => {
+        marked = index;
+        showMark(input, entries, marked);
+    };
+    const close = () => {
+        list.hidden = true;
+        input.setAttribute(EXPANDED, "false");
+        input.removeAttribute(MARKED);
+        input.value = nameOf(choice);
+    };
+    const pick = (focus) => {
+        close();
+        input.blur();
+        onPick(focus);
+    };
+    const option = (focus) => {
+        const id = `${LIST_ID}-${String(entries.length)}`;
+        const node = h("div", { id, textContent: nameOf(focus) });
+        node.setAttribute(ROLE, "option");
+        node.addEventListener("click", () => {
+            pick(focus);
+        });
+        entries.push({ node, focus });
+        return node;
+    };
+    const open = (query) => {
+        entries = [];
+        list.replaceChildren(...listContent(h, groupsFor(shows, query), option));
+        list.hidden = false;
+        input.setAttribute(EXPANDED, "true");
+        const firstMatch = entries.length > 1 ? 1 : -1;
+        const current = entries.findIndex(({ focus }) => focus?.id === choice?.id);
+        mark(query.trim() ? firstMatch : current);
+    };
+    const move = (step) => {
+        mark(Math.max(0, Math.min(marked + step, entries.length - 1)));
+    };
+    const pickMarked = () => {
+        const entry = entries[marked];
+        if (entry)
+            pick(entry.focus);
+    };
+    listenTo(input, { open, close, move, pickMarked });
+    return {
+        element,
+        set(next, listed) {
+            choice = next;
+            shows = listed ?? shows;
+            input.disabled = !shows.length;
+            close();
+        },
+    };
+}
+
+// ---- styles ----
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
@@ -1035,14 +1316,38 @@ a { color: #ff9a57; }
   display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px;
   background: #141519; border-radius: 6px;
 }
-.group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.group, .picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .label { color: #a0a0a0; }
+.combo { position: relative; }
+.combo input {
+  font: inherit; color: #f1f1f1; background: #23252b; border: 1px solid #4a4e58; border-radius: 4px;
+  padding: 7px 10px; width: 250px;
+}
+.combo input:focus { border-color: #ff640a; outline: none; }
+.combo input:disabled { color: #a0a0a0; }
+.list {
+  position: absolute; left: 0; top: 100%; z-index: 1; width: 272px; max-height: 300px; overflow-y: auto;
+  margin-top: 4px; padding: 4px 0; background: #23252b; border: 1px solid #4a4e58; border-radius: 4px;
+  box-shadow: 0 6px 18px #000a;
+}
+[role=option] { padding: 6px 10px; cursor: pointer; }
+[aria-selected=true] { background: #3a3d46; }
+.heading { padding: 8px 10px 2px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: #a0a0a0; }
+.none { padding: 6px 10px; color: #a0a0a0; }
 .toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
 .status, .progress, .notice, .summary { margin: 0 0 10px; }
 .status { color: #ffd166; }
 .progress { color: #2abdbb; }
 .notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
 .summary { color: #dadada; }
+.banner {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 10px; padding: 12px;
+  background: #141519; border-left: 3px solid #ff640a; border-radius: 6px;
+}
+.banner .poster { flex-basis: 56px; width: 56px; height: 84px; }
+.banner p { margin: 2px 0 0; color: #a0a0a0; font-size: 12.5px; }
+.banner .more { margin: 0; font-size: 18px; font-weight: 700; color: #ffffff; }
+.banner button { margin-left: auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
 .card { display: flex; gap: 12px; padding: 12px; background: #141519; border-radius: 6px; min-width: 0; }
 .poster { flex: 0 0 96px; width: 96px; height: 144px; object-fit: cover; border-radius: 4px; background: #23252b; }
@@ -1051,75 +1356,22 @@ a { color: #ff9a57; }
 .title:hover, .title:focus-visible { color: #ff640a; }
 .meta, .reason { margin: 4px 0 0; color: #a0a0a0; font-size: 12.5px; }
 .reason { color: #dadada; }
+.seed { font: inherit; color: #ff9a57; text-decoration: underline; background: none; border: 0; padding: 0; }
+.seed:disabled { color: inherit; text-decoration: none; cursor: default; }
 .score { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #a0a0a0; }
 .bar { flex: 1; height: 6px; background: #23252b; border-radius: 3px; overflow: hidden; }
 .fill { height: 100%; background: #ff640a; }
 [hidden] { display: none; }
 `;
-const percent = (fraction) => Math.round(Math.min(1, Math.max(0, fraction)) * PERCENT);
+
+// ---- ui ----
+const HOST_ID = "power-crunch-host";
+const CLOSE_EVENT = "power-crunch:close";
+const SUMMARY_ORDER = ["completed", "watching", "planned", "dropped"];
 const show = (element, text) => {
     Object.assign(element, { textContent: text, hidden: !text });
 };
-function builder(doc) {
-    return (tag, props = {}, children = []) => {
-        const element = Object.assign(doc.createElement(tag), props);
-        element.append(...children);
-        return element;
-    };
-}
-function stars(h, rating) {
-    const lit = h("span", { className: "lit", textContent: STARS });
-    lit.style.width = `${String((Math.min(rating, STAR_COUNT) / STAR_COUNT) * PERCENT)}%`;
-    return h("p", { className: "rating", title: "Crunchyroll star rating" }, [
-        h("span", { className: "stars", textContent: STARS }, [lit]),
-        h("span", { className: "rating-value", textContent: rating.toFixed(1) }),
-    ]);
-}
-function card(h, recommendation) {
-    const { series, score, parts, reasons } = recommendation;
-    const poster = series.poster
-        ? h("img", {
-            className: "poster",
-            src: series.poster,
-            alt: "",
-            loading: "lazy",
-        })
-        : h("div", { className: "poster" });
-    const fill = h("div", { className: "fill" });
-    fill.style.width = `${String(percent(score))}%`;
-    const meta = [
-        series.year,
-        series.episodeCount && `${String(series.episodeCount)} episodes`,
-    ]
-        .filter(Boolean)
-        .join(" · ");
-    const reasonLines = [
-        reasons.seeds.length && `Because you watched ${reasons.seeds.join(", ")}`,
-        reasons.tags.length && `Tags: ${reasons.tags.join(", ")}`,
-    ].filter((line) => typeof line === "string");
-    const scoreTitle = `Crowd ${String(percent(parts.crowd))}, taste ${String(percent(parts.taste))}, quality ${String(percent(parts.quality))}`;
-    return h("article", { className: "card" }, [
-        poster,
-        h("div", { className: "body" }, [
-            h("a", {
-                className: "title",
-                href: `/series/${encodeURIComponent(series.id)}/${encodeURIComponent(series.slug)}`,
-                target: "_blank",
-                rel: "noopener",
-                title: series.description,
-                textContent: series.title,
-            }),
-            h("p", { className: "meta", textContent: meta }),
-            ...(series.rating ? [stars(h, series.rating)] : []),
-            h("div", { className: "score", title: scoreTitle }, [
-                h("div", { className: "bar" }, [fill]),
-                h("span", { textContent: String(percent(score)) }),
-            ]),
-            ...reasonLines.map((textContent) => h("p", { className: "reason", textContent })),
-        ]),
-    ]);
-}
-function settingsRow(h, options) {
+function settingsRow(h, options, picker) {
     const toggle = (setting, text) => {
         const box = h("input", {
             type: "checkbox",
@@ -1131,6 +1383,7 @@ function settingsRow(h, options) {
         return h("label", { className: "toggle" }, [box, text]);
     };
     return h("div", { className: "settings" }, [
+        picker.element,
         h("span", { className: "group", role: "group", ariaLabel: "Sources" }, [
             h("span", {
                 className: "label",
@@ -1143,7 +1396,59 @@ function settingsRow(h, options) {
         toggle("useHistory", "Use watch history for recommendations"),
     ]);
 }
-function buildParts(h, settings) {
+function summaryText(summary) {
+    const { counts, topTags } = summary;
+    const statusText = SUMMARY_ORDER.filter((status) => counts[status]).map((status) => `${STATUS_NAMES[status]} ${String(counts[status])}`);
+    const tagText = topTags.length
+        ? `. Your top tags: ${topTags.join(", ")}.`
+        : "";
+    return `${statusText.join(" · ")}${tagText}`;
+}
+function createFocusView(h, options) {
+    let current = options.focus;
+    let known = new Map();
+    const select = (next) => {
+        if (next?.id !== current?.id)
+            options.onFocus(next);
+    };
+    const picker = createPicker(h, select);
+    const banner = h("div", { className: "banner" });
+    const back = h("button", {
+        type: "button",
+        textContent: "Back to all shows",
+    });
+    back.addEventListener("click", () => {
+        select(null);
+    });
+    const draw = (standing, shows) => {
+        picker.set(current, shows);
+        banner.hidden = !current;
+        banner.replaceChildren(...(current ? [...bannerParts(h, current, standing), back] : []));
+    };
+    draw(null);
+    return {
+        picker,
+        banner,
+        focused: () => current !== null,
+        setShows(shows, standing) {
+            known = new Map(shows.map((listed) => [listed.id, listed]));
+            current = standing?.show ?? null;
+            draw(standing, shows);
+        },
+        armSeeds(grid) {
+            for (const seed of grid.querySelectorAll(".seed")) {
+                const listed = known.get(seed.value);
+                seed.disabled = !listed;
+                seed.onclick = listed
+                    ? () => {
+                        select(listed);
+                    }
+                    : null;
+            }
+        },
+    };
+}
+function buildParts(h, settings, banner) {
     const status = h("p", { className: "status", hidden: true });
     const progress = h("p", { className: "progress", hidden: true });
     const notice = h("p", { className: "notice", hidden: true });
@@ -1164,6 +1469,7 @@ function buildParts(h, settings) {
         status,
         progress,
         notice,
+        banner,
         summary,
         grid,
     ]);
@@ -1190,7 +1496,9 @@ function createHost(page, h, overlay) {
 function createOverlay(page, options) {
     const doc = page.document;
     const h = builder(doc);
-    const parts = buildParts(h, settingsRow(h, options));
+    const focus = createFocusView(h, options);
+    const settings = settingsRow(h, options, focus.picker);
+    const parts = buildParts(h, settings, focus.banner);
     const host = createHost(page, h, parts.overlay);
     const onKey = (event) => {
         if (event.key === "Escape")
@@ -1215,15 +1523,16 @@ function createOverlay(page, options) {
         setStatus(text) {
             show(parts.status, text);
         },
-        setSummary({ counts, topTags }) {
-            const statusText = STATUS_LABELS.filter(([status]) => counts[status]).map(([status, label]) => `${label} ${String(counts[status])}`);
-            const tagText = topTags.length
-                ? `. Your top tags: ${topTags.join(", ")}.`
-                : "";
-            show(parts.summary, `${statusText.join(" · ")}${tagText}`);
+        setSummary(summary) {
+            show(parts.summary, focus.focused() ? null : summaryText(summary));
         },
         setRecommendations(recommendations) {
             parts.grid.replaceChildren(...recommendations.map((recommendation) => card(h, recommendation)));
+            focus.armSeeds(parts.grid);
+        },
+        setShows(shows, standing) {
+            focus.setShows(shows, standing);
+            focus.armSeeds(parts.grid);
         },
         showNotice(text, link) {
             show(parts.notice, text);
@@ -1253,13 +1562,13 @@ const NOTICES = {
 };
 class Closed extends Error {
 }
-function showLast(ui, cache, settings) {
+const shower = (ui) => (result) => {
+    ui.setStatus(result.anilistDown ? NOTICES.crunchyrollOnly : null);
+    ui.setSummary(result);
+    ui.setRecommendations(result.recommendations);
+};
+function showLast(show, cache, settings) {
     const lastKey = `lastResult:${settingsKey(settings)}`;
-    const show = (result) => {
-        ui.setStatus(result.anilistDown ? NOTICES.crunchyrollOnly : null);
-        ui.setSummary(result);
-        ui.setRecommendations(result.recommendations);
-    };
     const last = cache.get(lastKey, LAST_RESULT_TTL_MS);
     if (last)
         show(last);
@@ -1333,16 +1642,22 @@ async function load(run) {
     ]);
     const watched = new Set(history.map((row) => row.seriesId));
     const catalog = indexCatalog(series);
-    const seen = deriveSeen({
+    const listed = deriveSeen({
         history: settings.useHistory ? history : [],
         watchlist,
         catalog,
         now: Date.now(),
     });
-    if (!seen.length) {
+    const shows = listShows(listed, catalog);
+    const standing = standingOf(listed, shows, run.focus);
+    if (!standing)
+        run.unfocus();
+    ui.setShows(shows, standing);
+    if (!listed.length) {
         ui.showNotice(NOTICES.empty);
         return;
     }
+    const seen = standing ? focusOn(listed, standing.show.id) : listed;
     await rank(run, { crunchyroll, seen, watched, catalog });
 }
 function sleeper(win, signal) {
@@ -1357,6 +1672,8 @@ function sleeper(win, signal) {
 }
 function launch(run, cache, controller) {
     const { win, ui, settings } = run;
+    const show = shower(ui);
+    const publish = run.focus ? show : showLast(show, cache, settings);
     const { signal } = controller;
     const deps = {
         fetch: win.fetch.bind(win),
@@ -1365,7 +1682,7 @@ function launch(run, cache, controller) {
         cache,
         progress: ui.setProgress,
     };
-    void load({ ...run, deps, publish: showLast(ui, cache, settings) })
+    void load({ ...run, deps, publish })
         .catch((error) => {
         if (signal.aborted)
             return;
@@ -1378,7 +1695,7 @@ function launch(run, cache, controller) {
         ui.setProgress(null);
     });
 }
-function start(win) {
+function start(win, selected = null) {
     const open = win.document.getElementById(HOST_ID);
     if (open) {
         open.dispatchEvent(new win.Event(CLOSE_EVENT));
@@ -1388,13 +1705,19 @@ function start(win) {
         ? new AbortController()
         : null;
     const cache = createCache(win.localStorage);
+    let focus = selected;
     const restart = () => {
         ui.close();
-        start(win);
+        start(win, focus);
     };
     const settings = readSettings(win.localStorage);
     const ui = createOverlay(win, {
         settings,
+        focus,
+        onFocus: (next) => {
+            focus = next;
+            restart();
+        },
         onToggle: (setting, checked) => {
             saveSetting(win.localStorage, setting, checked);
             restart();
@@ -1414,7 +1737,10 @@ function start(win) {
         });
     }
     else if (settings.anilist || settings.crunchyroll) {
-        launch({ win, ui, settings }, cache, controller);
+        const unfocus = () => {
+            focus = null;
+        };
+        launch({ win, ui, settings, focus, unfocus }, cache, controller);
     }
     else {
         ui.showNotice(NOTICES.noSource);

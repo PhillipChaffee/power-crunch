@@ -8,6 +8,7 @@ import { recommend, type Recommendation } from "./recommend";
 import {
   countByStatus,
   deriveSeen,
+  focusOn,
   pickSeeds,
   type SeenSeries,
   type Status,
@@ -18,6 +19,7 @@ import {
   settingsKey,
   type Settings,
 } from "./settings";
+import { listShows, standingOf, type Focus } from "./shows";
 import { SEED_LIMIT, anilistRounds, similarShares } from "./source-reads";
 import { DAY_MS } from "./time";
 import {
@@ -83,6 +85,10 @@ interface Run {
   ui: Overlay;
   deps: ClientDeps;
   settings: Settings;
+  /** The show that was selected when the run started, or null for all shows. */
+  focus: Focus;
+  /** Forgets the selected show, because the lists of this run do not hold it. */
+  unfocus: () => void;
   publish: (result: Result) => void;
 }
 
@@ -93,24 +99,27 @@ interface Lists {
   catalog: Catalog;
 }
 
+const shower =
+  (ui: Overlay): Run["publish"] =>
+  (result) => {
+    ui.setStatus(result.anilistDown ? NOTICES.crunchyrollOnly : null);
+    ui.setSummary(result);
+    ui.setRecommendations(result.recommendations);
+  };
+
 /**
  * Shows the result of the last run at once, so that the dashboard is useful while fresh data loads.
- * @param ui - The open dashboard.
+ * @param show - Puts a result on the dashboard.
  * @param cache - Holds one last result for each combination of the settings, for 30 days.
  * @param settings - Selects which last result applies.
  * @returns A function that shows a new result and stores it as the last result.
  */
 function showLast(
-  ui: Overlay,
+  show: Run["publish"],
   cache: ClientDeps["cache"],
   settings: Settings,
 ): Run["publish"] {
   const lastKey = `lastResult:${settingsKey(settings)}`;
-  const show = (result: Result): void => {
-    ui.setStatus(result.anilistDown ? NOTICES.crunchyrollOnly : null);
-    ui.setSummary(result);
-    ui.setRecommendations(result.recommendations);
-  };
   const last = cache.get(lastKey, LAST_RESULT_TTL_MS) as Result | undefined;
   if (last) show(last);
   return (result) => {
@@ -175,6 +184,7 @@ async function rank(run: Run, lists: Lists): Promise<void> {
 /**
  * Signs in, reads the user's lists and the catalog, then ranks.
  * The history always hides watched series. It shapes the picks only when the user turned that on.
+ * A selected show gets its weight here, one time, so that every source and every AniList round ranks with the same weights. If the lists do not hold the show, all shows shape the picks.
  * @param run - The services of this run. An unreadable history is reported on the dashboard and the run continues.
  */
 async function load(run: Run): Promise<void> {
@@ -200,16 +210,21 @@ async function load(run: Run): Promise<void> {
   ]);
   const watched = new Set(history.map((row) => row.seriesId));
   const catalog = indexCatalog(series);
-  const seen = deriveSeen({
+  const listed = deriveSeen({
     history: settings.useHistory ? history : [],
     watchlist,
     catalog,
     now: Date.now(),
   });
-  if (!seen.length) {
+  const shows = listShows(listed, catalog);
+  const standing = standingOf(listed, shows, run.focus);
+  if (!standing) run.unfocus();
+  ui.setShows(shows, standing);
+  if (!listed.length) {
     ui.showNotice(NOTICES.empty);
     return;
   }
+  const seen = standing ? focusOn(listed, standing.show.id) : listed;
   await rank(run, { crunchyroll, seen, watched, catalog });
 }
 
@@ -231,16 +246,18 @@ function sleeper(win: PageWindow, signal: AbortSignal): ClientDeps["sleep"] {
 
 /**
  * Starts loading in the background and reports on the dashboard how the run ends.
- * @param run - The window, the dashboard, and the settings of the run.
+ * @param run - The window, the dashboard, the settings, and the selected show of the run. A run that starts with a selected show neither shows nor stores a last result.
  * @param cache - Holds the last result and what the clients keep.
  * @param controller - Cancels outstanding requests when the dashboard closes or the run fails.
  */
 function launch(
-  run: Pick<Run, "win" | "ui" | "settings">,
+  run: Omit<Run, "deps" | "publish">,
   cache: ClientDeps["cache"],
   controller: AbortController,
 ): void {
   const { win, ui, settings } = run;
+  const show = shower(ui);
+  const publish = run.focus ? show : showLast(show, cache, settings);
   const { signal } = controller;
   const deps: ClientDeps = {
     fetch: win.fetch.bind(win),
@@ -249,7 +266,7 @@ function launch(
     cache,
     progress: ui.setProgress,
   };
-  void load({ ...run, deps, publish: showLast(ui, cache, settings) })
+  void load({ ...run, deps, publish })
     .catch((error: unknown) => {
       if (signal.aborted) return;
       controller.abort(new Closed());
@@ -268,8 +285,9 @@ function launch(
  * Runs the bookmark: opens the dashboard and starts loading, or closes a dashboard that is already open.
  * Closing cancels outstanding requests and stops queued reads. With no source turned on, nothing is requested.
  * @param win - The window of the page that the bookmark was clicked on.
+ * @param selected - The show that a restart of the run hands over. It is kept in memory only, so a click on the bookmark starts with all shows.
  */
-export function start(win: PageWindow): void {
+export function start(win: PageWindow, selected: Focus = null): void {
   const open = win.document.getElementById(HOST_ID);
   if (open) {
     open.dispatchEvent(new win.Event(CLOSE_EVENT));
@@ -280,13 +298,19 @@ export function start(win: PageWindow): void {
     ? new AbortController()
     : null;
   const cache = createCache(win.localStorage);
+  let focus = selected;
   const restart = (): void => {
     ui.close();
-    start(win);
+    start(win, focus);
   };
   const settings = readSettings(win.localStorage);
   const ui = createOverlay(win, {
     settings,
+    focus,
+    onFocus: (next) => {
+      focus = next;
+      restart();
+    },
     onToggle: (setting, checked) => {
       saveSetting(win.localStorage, setting, checked);
       restart();
@@ -306,7 +330,10 @@ export function start(win: PageWindow): void {
       label: "Open Crunchyroll",
     });
   } else if (settings.anilist || settings.crunchyroll) {
-    launch({ win, ui, settings }, cache, controller);
+    const unfocus = (): void => {
+      focus = null;
+    };
+    launch({ win, ui, settings, focus, unfocus }, cache, controller);
   } else {
     ui.showNotice(NOTICES.noSource);
   }

@@ -1,10 +1,7 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import type { Server } from "node:http";
-import { join } from "node:path";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { FAKE } from "../support/fake-backend";
-import { CHROME, OUT, drive, startServer, type Visit } from "./browser";
 import type { Report } from "./page";
+import { useHarness } from "./visit";
 
 const SEEN_TITLES = [
   "Iron Tide",
@@ -29,34 +26,7 @@ const TOKEN_PATH = "/auth/v1/token";
 
 type Requests = Report["requests"];
 
-let server: Server;
-let port: number;
-
-beforeAll(async () => {
-  if (!existsSync(CHROME)) {
-    throw new Error(
-      `Chrome was not found at ${CHROME}. Set CHROME_PATH to your Chrome binary.`,
-    );
-  }
-  mkdirSync(OUT, { recursive: true });
-  ({ server, port } = await startServer());
-});
-
-afterAll(() => {
-  server.close();
-});
-
-const visit = async (
-  name: string,
-  query: string,
-  host: Visit["host"] = "crunchyroll",
-): Promise<Report> => {
-  const report = await drive(port, { name, host, query });
-  writeFileSync(join(OUT, `${name}.json`), JSON.stringify(report, null, 1));
-  expect(report.error).toBeUndefined();
-  expect(existsSync(join(OUT, `${name}.png`))).toBe(true);
-  return report;
-};
+const visit = useHarness();
 const lines = (requests: Requests): string[] =>
   requests.map((r) => `${r.method} ${r.path}`);
 const toAnilist = (requests: Requests): Requests =>

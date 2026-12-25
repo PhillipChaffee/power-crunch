@@ -1,34 +1,12 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import type { Recommendation } from "../src/recommend";
-import {
-  CLOSE_EVENT,
-  HOST_ID,
-  createOverlay,
-  type OverlayOptions,
-} from "../src/ui";
+import { CLOSE_EVENT, HOST_ID } from "../src/ui";
 import { series } from "./support/builders";
-import { createPage, dashboard } from "./support/page";
+import { openDashboard } from "./support/overlay";
+import type { createPage } from "./support/page";
 import { LABELS } from "./support/scene";
 
-/**
- * Opens the dashboard on an empty page, with spies for its event handlers.
- * @param options - Overrides, for example the first checkbox state.
- * @returns The page, the dashboard handle, the spies, and a reader for what the user sees.
- */
-function open(options: Partial<OverlayOptions> = {}) {
-  const page = createPage();
-  const handlers = {
-    onClose: vi.fn<() => void>(),
-    onRefresh: vi.fn<() => void>(),
-    onToggle: vi.fn<OverlayOptions["onToggle"]>(),
-  };
-  const ui = createOverlay(page, {
-    settings: { anilist: true, crunchyroll: true, useHistory: false },
-    ...handlers,
-    ...options,
-  });
-  return { page, ui, handlers, view: dashboard(page) };
-}
+const open = openDashboard;
 
 const pick = (extra: Partial<Recommendation> = {}): Recommendation => ({
   series: series("GPICK", {
@@ -41,7 +19,13 @@ const pick = (extra: Partial<Recommendation> = {}): Recommendation => ({
   }),
   score: 0.64,
   parts: { crowd: 1, taste: 0.5, quality: 0.8 },
-  reasons: { seeds: ["Iron Tide", "Wolfpath"], tags: ["Action", "Magic"] },
+  reasons: {
+    seeds: [
+      { id: "TIDE", title: "Iron Tide" },
+      { id: "WOLF", title: "Wolfpath" },
+    ],
+    tags: ["Action", "Magic"],
+  },
   ...extra,
 });
 const press = (page: ReturnType<typeof createPage>, key: string): void => {
@@ -61,12 +45,13 @@ test("the dashboard opens in a shadow root with one adopted stylesheet and no in
     "Refresh data",
     "Close",
   ]);
-  for (const line of [".status", ".progress", ".notice", ".summary"]) {
+  const lines = [".status", ".progress", ".notice", ".banner", ".summary"];
+  for (const line of lines) {
     expect(view.text(line)).toBeNull();
   }
 });
 
-test("the header holds the title and the buttons, and one settings row under it holds every checkbox", () => {
+test("the header holds the title and the buttons, and one settings row under it holds the picker and every checkbox", () => {
   const { view } = open({
     settings: { anilist: false, crunchyroll: true, useHistory: true },
   });
@@ -81,6 +66,7 @@ test("the header holds the title and the buttons, and one settings row under it 
     "status",
     "progress",
     "notice",
+    "banner",
     "summary",
     "grid",
   ]);
@@ -91,7 +77,11 @@ test("the header holds the title and the buttons, and one settings row under it 
   ]);
   expect(
     view.all(".settings > *").map((part) => part.textContent),
-  ).toStrictEqual(["SourcesAniListCrunchyroll", LABELS.useHistory]);
+  ).toStrictEqual([
+    "Recommend from",
+    "SourcesAniListCrunchyroll",
+    LABELS.useHistory,
+  ]);
   expect(view.all(".group > *").map((part) => part.textContent)).toStrictEqual([
     "Sources",
     LABELS.anilist,

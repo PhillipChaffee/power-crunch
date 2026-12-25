@@ -34,7 +34,8 @@ export interface Recommendation {
   series: CatalogSeries;
   score: number;
   parts: ScoreParts;
-  reasons: { seeds: (string | undefined)[]; tags: string[] };
+  /** The seen series and the shared tags behind the pick. A seen series with no title cannot be named, so it is left out. */
+  reasons: { seeds: { id: string; title: string }[]; tags: string[] };
 }
 
 /**
@@ -322,8 +323,11 @@ export function recommend(input: RecommendInput): {
       reasons: {
         seeds: [...candidate.crowd]
           .sort(byDescending(pull))
-          .slice(0, SCORING.reasonCount)
-          .map(({ seedId }) => seedOf(seedId).title),
+          .flatMap(({ seedId }) => {
+            const { id, title } = seedOf(seedId);
+            return title ? [{ id, title }] : [];
+          })
+          .slice(0, SCORING.reasonCount),
         tags: strongest(sharedTags(facts), SCORING.reasonCount),
       },
     }),

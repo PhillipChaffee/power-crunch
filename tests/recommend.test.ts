@@ -57,7 +57,10 @@ test("ranking follows crowd share, skips seen and off-catalog series, and explai
   expect(idsOf(recommendations)).toStrictEqual(["BIG", "SMALL"]);
   expect(first?.score).toBeGreaterThan(second?.score ?? Infinity);
   expect(first?.reasons).toStrictEqual({
-    seeds: ["Title SEED2", "Title SEED"],
+    seeds: [
+      { id: "SEED2", title: "Title SEED2" },
+      { id: "SEED", title: "Title SEED" },
+    ],
     tags: ["Action", "Swordplay", "Gore"],
   });
   expect([first?.parts.crowd, first?.parts.quality]).toStrictEqual([1, 0.8]);
@@ -153,7 +156,7 @@ test("with Crunchyroll only, similar series rank by list position, categories, a
     "UNRATED",
   ]);
   expect(recommendations[0]?.reasons).toStrictEqual({
-    seeds: ["Title SEED"],
+    seeds: [{ id: "SEED", title: "Title SEED" }],
     tags: ["Sports"],
   });
   expect(recommendations.map((r) => r.parts.quality)).toStrictEqual([
@@ -269,4 +272,33 @@ test("a candidate whose seed is not a seen series is a programming error", () =>
       candidates: [orphan],
     }),
   ).toThrow("Seed STRANGER is not a seen series");
+});
+
+test("a pick names its three strongest seen series, and leaves out one that has no title", () => {
+  const ids = ["A", "B", "NAMELESS", "C", "D"];
+  const catalog = indexCatalog([series("PICK")]);
+  const seen = ids.map((id, i) =>
+    seenSeries(id, {
+      weight: ids.length - i,
+      ...(id === "NAMELESS" ? { title: undefined } : {}),
+    }),
+  );
+  const { recommendations } = recommend({
+    seen,
+    catalog,
+    sources: ANILIST,
+    seedTags: new Map(),
+    candidates: [
+      {
+        crId: "PICK",
+        crowd: ids.map((seedId) => ({ seedId, share: 1 })),
+        anilist: facts(),
+      },
+    ],
+  });
+  expect(recommendations[0]?.reasons.seeds).toStrictEqual([
+    { id: "A", title: "Title A" },
+    { id: "B", title: "Title B" },
+    { id: "C", title: "Title C" },
+  ]);
 });
