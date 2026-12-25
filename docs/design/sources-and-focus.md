@@ -1,6 +1,6 @@
 # Recommendation sources and focus on one show
 
-This document records the decisions for two planned changes to the ranking in Power Crunch. It was written on 2026-12-25. Nothing in it is built yet.
+This document records the decisions for two changes to the ranking in Power Crunch. It was written on 2026-12-25. Both changes are built on the branch `phillip/keen-meitner-wyipif`. They are not merged, and they have not run against the real Crunchyroll.
 
 Each rule has one of two labels.
 
@@ -187,6 +187,24 @@ Details that follow from the choices:
 - **Default.** The searchable list is written in this repository and uses no library. The bookmark has no runtime packages, loads no remote script, and is built without a bundler, and the README says so.
 - **Default.** Both source checkboxes are on the first time the dashboard opens. Each setting is saved, as the history setting is.
 
+## Choices made in the build
+
+The build met gaps that the rules above did not settle. Each choice below is a **Default**.
+
+| Area                | Choice                                                                                                                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Selected show       | It stays selected through a checkbox change and through "Refresh data" while the dashboard is open. It is gone after "Close" and after a new click on the bookmark   |
+| Selected show       | If the lists of a run do not hold the selected show, the run uses all shows and forgets the selection. This happens when the history checkbox changes the lists      |
+| Selected show       | A change of the selected show restarts the run from the cache. In the browser test the first picks appear about 650 ms after the click, with no network time counted |
+| Banner              | The second line shows the status, "Favorite" for a favorite, and up to three Crunchyroll categories. The third line appears when the lists are loaded                |
+| Searchable list     | A favorite is listed under Favorites only. Titles inside a group are in alphabetical order. The Escape key closes the list and not the dashboard                     |
+| Names on a card     | A name is plain text until the lists are loaded, and when its show is not on the lists of the run                                                                    |
+| Saved settings      | Each source has its own saved setting. Each combination of the three checkboxes keeps its own "last result"                                                          |
+| Cache               | The cache version went from 2 to 4, because the "last result" changed shape two times. Older entries are dropped, so the first run after an update is slower         |
+| AniList unreachable | With both sources on, one line says that the picks come from Crunchyroll only. With AniList only, the picks are cleared and a notice suggests Crunchyroll            |
+| Rank for quality    | The rank is the middle of the tied positions divided by the count minus 1. A rating that is alone ranks 0.5                                                          |
+| Notices             | On a site that is not Crunchyroll, the wrong-site notice wins over the no-source notice                                                                              |
+
 ## How the two changes fit together
 
 - The two changes share code for a control in the header, for the restart of the run, and for the key of the "last result" cache.
@@ -195,7 +213,7 @@ Details that follow from the choices:
 
 ## Order of the work
 
-The work ships as two pull requests. The source checkboxes come first, because the focus control builds on the same header and restart code.
+The plan was two pull requests. The work was built as one series of commits on one branch, in the order below. The source checkboxes come first, because the focus control builds on the same settings row and restart code.
 
 1. Change `src/candidates.ts` and `src/recommend.ts`. Make the share rule the same in both sources, add the merge, and add the taste, quality, and popularity rules for each source.
 2. Change `src/main.ts`, `src/ui.ts`, and `README.md`. Add the two checkboxes, the saved settings, the text for each state, and the section "What it reads and sends".
@@ -205,6 +223,13 @@ The work ships as two pull requests. The source checkboxes come first, because t
 Each step includes unit tests, a browser scenario where the dashboard changes, and a rebuilt `dist/`.
 
 ## What is still open
+
+### The size of the bookmark
+
+- `tests/build.test.ts` fails when the bookmark is 65,536 bytes or more. The bookmark is 62,047 bytes with both changes, so about 3,500 bytes are left.
+- The focus change did not fit at first. `scripts/build.ts` now removes every space and line break that the parser does not need, and fails the build if the packed script does not parse to the same tokens and the same tree as the readable script.
+- The next feature will reach the limit again. One measured option is left: a different percent-encoding of the bookmark saves about 6,000 bytes.
+- The limit is one more reason that the searchable list uses no library.
 
 ### Facts that are not measured
 
