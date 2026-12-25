@@ -7,6 +7,9 @@ type View = ReturnType<typeof scene>["view"];
 
 const NOW = Date.UTC(2027, 0, 1);
 const HALF_A_MINUTE = 30_000;
+const WAITING = "Waiting 60 s for the AniList rate limit…";
+const READING_SIMILAR =
+  /^Reading similar series from Crunchyroll… \d requests? left$/;
 const CRUNCHYROLL_ONLY =
   "This page could not reach AniList, so the picks come from Crunchyroll only.";
 const SIMILAR = "/similar_to/";
@@ -96,6 +99,33 @@ async function titlesWith(off: Scenario["off"] = []): Promise<string[]> {
   vi.useRealTimers();
   return view.cardTitles().map(String);
 }
+
+test("each source reader has its own progress line, and the line goes away when its reader is done", async () => {
+  const anilist = limitingAnilist();
+  const { view } = await stoppedAt(
+    { wrapFetch: anilist.wrap },
+    anilist.limited,
+    0,
+  );
+  expect
+    .soft(progressLines(view))
+    .toStrictEqual([WAITING, expect.stringMatching(READING_SIMILAR)]);
+
+  await vi.advanceTimersByTimeAsync(HALF_A_MINUTE);
+  expect.soft(progressLines(view)).toStrictEqual([WAITING]);
+
+  await vi.runAllTimersAsync();
+  expect(progressLines(view)).toStrictEqual([]);
+  expect(view.cardTitles().length).toBeGreaterThan(0);
+});
+
+test("when AniList is done first, only the similar lists are in progress", async () => {
+  const similar = slowSimilar();
+  const { view } = await stoppedAt({ wrapFetch: similar.wrap }, similar.asked);
+  expect(progressLines(view)).toStrictEqual([
+    expect.stringMatching(READING_SIMILAR),
+  ]);
+});
 
 test("the picks from Crunchyroll show while AniList waits for its rate limit, and the picks from both sources follow", async () => {
   const [crunchyrollOnly, both] = [

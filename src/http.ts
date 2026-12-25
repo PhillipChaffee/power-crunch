@@ -3,6 +3,12 @@ import { MS_PER_SECOND } from "./time";
 
 export const TOO_MANY_REQUESTS = 429;
 
+/** Writes the progress line of one reader. A null step removes the line. A null count shows the step with no number. */
+export type ProgressLine = (
+  step: string | null,
+  remaining?: number | null,
+) => void;
+
 /** What a client needs from the page to send spaced, cancellable requests. */
 export interface ClientDeps {
   fetch: (url: string, init: RequestInit) => Promise<Response>;

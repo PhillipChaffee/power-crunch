@@ -2,7 +2,7 @@ import { createAnilist } from "./anilist";
 import { sharesFromSimilar, type Lookup, type Shares } from "./candidates";
 import type { Catalog } from "./catalog";
 import type { Crunchyroll } from "./crunchyroll";
-import type { ClientDeps } from "./http";
+import type { ClientDeps, ProgressLine } from "./http";
 import type { SeenSeries } from "./seen";
 import type { Settings } from "./settings";
 
@@ -90,9 +90,12 @@ function anilistRounds(
 /**
  * Reads the sources that are on, both at the same time, and reports each answer when it arrives. The picks can then show before the slower source is done.
  * A first round that cannot reach AniList ends the lookups. A later round that fails keeps the lookups of the earlier rounds.
- * @param run - The page services of the run, and the sources that are on.
+ * Each source gets its own progress line, which goes away when the source is done.
+ * @param run - The page services of the run, the sources that are on, and the dashboard.
  * @param run.deps - The page services.
  * @param run.settings - Tells which sources are on.
+ * @param run.ui - The dashboard.
+ * @param run.ui.progressLine - Opens the progress line of one source.
  * @param lists - What the sources are asked about.
  * @param lists.crunchyroll - Reads the similar lists.
  * @param lists.catalog - Similar series outside the catalog are dropped.
@@ -102,19 +105,30 @@ function anilistRounds(
  */
 export async function readSources(
   run: {
-    deps: ClientDeps;
+    deps: Omit<ClientDeps, "progress">;
     settings: Pick<Settings, "anilist" | "crunchyroll">;
+    ui: { progressLine: () => ProgressLine };
   },
   lists: { crunchyroll: Crunchyroll; catalog: Catalog; seeds: SeenSeries[] },
   onAnswer: (answers: Answers) => void,
 ): Promise<Answers> {
-  const { deps, settings } = run;
+  const { settings } = run;
   const answers: Answers = { lookups: new Map() };
   const report = (): void => {
-    deps.signal?.throwIfAborted();
+    run.deps.signal?.throwIfAborted();
     onAnswer(answers);
   };
-  const readAnilist = async (): Promise<void> => {
+  const reading = async (
+    read: (deps: ClientDeps) => Promise<void>,
+  ): Promise<void> => {
+    const progress = run.ui.progressLine();
+    try {
+      await read({ ...run.deps, progress });
+    } finally {
+      progress(null);
+    }
+  };
+  const readAnilist = async (deps: ClientDeps): Promise<void> => {
     const anilist = anilistRounds(deps, lists.seeds, answers.lookups);
     const [first = [], ...later] = anilist.rounds;
     answers.reached = await anilist.lookUp(first);
@@ -124,13 +138,13 @@ export async function readSources(
       report();
     }
   };
-  const readSimilar = async (): Promise<void> => {
-    answers.similar = await similarShares(lists, lists.seeds, deps.progress);
+  const readSimilar = async ({ progress }: ClientDeps): Promise<void> => {
+    answers.similar = await similarShares(lists, lists.seeds, progress);
     report();
   };
   await Promise.all([
-    settings.anilist && readAnilist(),
-    settings.crunchyroll && readSimilar(),
+    settings.anilist && reading(readAnilist),
+    settings.crunchyroll && reading(readSimilar),
   ]);
   return answers;
 }

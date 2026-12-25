@@ -92,18 +92,52 @@ test("the header holds the title and the buttons, and one settings row under it 
   ).toStrictEqual([false, true, true]);
 });
 
-test("progress shows the step, the requests that are left, or nothing", () => {
+test("a progress line shows the step, the requests that are left, or nothing", () => {
   const { ui, view } = open();
-  ui.setProgress("Reading your watchlist", null);
+  const line = ui.progressLine();
+  expect(view.text(".progress")).toBeNull();
+  line("Reading your watchlist", null);
   expect(view.text(".progress")).toBe("Reading your watchlist…");
-  ui.setProgress("Reading the Crunchyroll catalog", 3);
+  line("Reading the Crunchyroll catalog", 3);
   expect(view.text(".progress")).toBe(
     "Reading the Crunchyroll catalog… 3 requests left",
   );
-  ui.setProgress("Reading the Crunchyroll catalog");
+  line("Reading the Crunchyroll catalog");
   expect(view.text(".progress")).toBe("Reading the Crunchyroll catalog…");
-  ui.setProgress(null);
+  line(null);
   expect(view.text(".progress")).toBeNull();
+});
+
+const SIMILAR_STEP = "Reading similar series";
+
+test("each reader has its own progress line, and the lines keep the order in which they were opened", () => {
+  const { ui, view } = open();
+  const [anilist, similar] = [ui.progressLine(), ui.progressLine()];
+  similar(SIMILAR_STEP, 8);
+  anilist("Asking AniList", 3);
+  anilist("Waiting for AniList");
+  expect(view.text(".progress")).toBe(
+    "Waiting for AniList…\nReading similar series… 8 requests left",
+  );
+
+  similar(null);
+  expect(view.text(".progress")).toBe("Waiting for AniList…");
+  similar(null);
+  expect(view.text(".progress")).toBe("Waiting for AniList…");
+});
+
+test("when the run ends, every progress line goes away and cannot show again", () => {
+  const { ui, view } = open();
+  const [anilist, similar] = [ui.progressLine(), ui.progressLine()];
+  anilist("Waiting for AniList");
+  similar(SIMILAR_STEP, 2);
+  ui.clearProgress();
+  expect(view.text(".progress")).toBeNull();
+
+  similar(SIMILAR_STEP, 1);
+  expect(view.text(".progress")).toBeNull();
+  ui.progressLine()("Signing in");
+  expect(view.text(".progress")).toBe("Signing in…");
 });
 
 test("the status line shows a text, or nothing", () => {

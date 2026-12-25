@@ -1029,13 +1029,22 @@ function anilistRounds(deps, seeds, lookups) {
     return { rounds, lookUp };
 }
 async function readSources(run, lists, onAnswer) {
-    const { deps, settings } = run;
+    const { settings } = run;
     const answers = { lookups: new Map() };
     const report = () => {
-        deps.signal?.throwIfAborted();
+        run.deps.signal?.throwIfAborted();
         onAnswer(answers);
     };
-    const readAnilist = async () => {
+    const reading = async (read) => {
+        const progress = run.ui.progressLine();
+        try {
+            await read({ ...run.deps, progress });
+        }
+        finally {
+            progress(null);
+        }
+    };
+    const readAnilist = async (deps) => {
         const anilist = anilistRounds(deps, lists.seeds, answers.lookups);
         const [first = [], ...later] = anilist.rounds;
         answers.reached = await anilist.lookUp(first);
@@ -1046,13 +1055,13 @@ async function readSources(run, lists, onAnswer) {
             report();
         }
     };
-    const readSimilar = async () => {
-        answers.similar = await similarShares(lists, lists.seeds, deps.progress);
+    const readSimilar = async ({ progress }) => {
+        answers.similar = await similarShares(lists, lists.seeds, progress);
         report();
     };
     await Promise.all([
-        settings.anilist && readAnilist(),
-        settings.crunchyroll && readSimilar(),
+        settings.anilist && reading(readAnilist),
+        settings.crunchyroll && reading(readSimilar),
     ]);
     return answers;
 }
@@ -1362,7 +1371,7 @@ a { color: #ff9a57; }
 .toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
 .status, .progress, .notice, .summary { margin: 0 0 10px; }
 .status { color: #ffd166; }
-.progress { color: #2abdbb; }
+.progress { color: #2abdbb; white-space: pre-line; }
 .notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
 .summary { color: #dadada; }
 .banner {
@@ -1525,6 +1534,27 @@ function createHost(page, h, overlay) {
     shadow.append(overlay);
     return host;
 }
+function createProgress(draw) {
+    const lines = [];
+    const redraw = () => {
+        draw(lines.flatMap(({ text }) => text ?? []).join("\n"));
+    };
+    return {
+        progressLine() {
+            const line = {};
+            lines.push(line);
+            return (step, remaining) => {
+                const count = remaining == null ? "" : ` ${String(remaining)} requests left`;
+                line.text = step && `${step}…${count}`;
+                redraw();
+            };
+        },
+        clearProgress() {
+            lines.length = 0;
+            redraw();
+        },
+    };
+}
 function createOverlay(page, options) {
     const doc = page.document;
     const h = builder(doc);
@@ -1548,10 +1578,9 @@ function createOverlay(page, options) {
     doc.body.append(host);
     return {
         close,
-        setProgress(step, remaining) {
-            const count = remaining == null ? "" : ` ${String(remaining)} requests left`;
-            show(parts.progress, step && `${step}…${count}`);
-        },
+        ...createProgress((text) => {
+            show(parts.progress, text);
+        }),
         setStatus(text) {
             show(parts.status, text);
         },
@@ -1644,13 +1673,15 @@ async function rank(run, lists) {
 }
 async function load(run) {
     const { win, ui, deps, settings } = run;
+    const progress = ui.progressLine();
     const crunchyroll = createCrunchyroll({
         ...deps,
+        progress,
         clientId: win.__APP_CONFIG__?.cxApiParams?.accountAuthClientId,
         deviceId: /(?:^|; )device_id=([^;]+)/.exec(win.document.cookie)?.[1] ??
             win.crypto.randomUUID(),
     });
-    ui.setProgress("Signing in with your Crunchyroll session", null);
+    progress("Signing in with your Crunchyroll session");
     await crunchyroll.login();
     const [watchlist, history, series] = await Promise.all([
         crunchyroll.watchlist(),
@@ -1662,6 +1693,7 @@ async function load(run) {
         }),
         crunchyroll.catalog(),
     ]);
+    progress(null);
     const watched = new Set(history.map((row) => row.seriesId));
     const catalog = indexCatalog(series);
     const listed = deriveSeen({
@@ -1702,7 +1734,6 @@ function launch(run, cache, controller) {
         signal,
         sleep: sleeper(win, signal),
         cache,
-        progress: ui.setProgress,
     };
     void load({ ...run, deps, publish })
         .catch((error) => {
@@ -1713,9 +1744,7 @@ function launch(run, cache, controller) {
             ? NOTICES.loggedOut
             : NOTICES.failed(error));
     })
-        .finally(() => {
-        ui.setProgress(null);
-    });
+        .finally(ui.clearProgress);
 }
 function start(win, selected = null) {
     const open = win.document.getElementById(HOST_ID);

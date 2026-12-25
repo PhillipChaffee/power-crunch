@@ -43,7 +43,7 @@ a { color: #ff9a57; }
 .toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
 .status, .progress, .notice, .summary { margin: 0 0 10px; }
 .status { color: #ffd166; }
-.progress { color: #2abdbb; }
+.progress { color: #2abdbb; white-space: pre-line; }
 .notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
 .summary { color: #dadada; }
 .banner {

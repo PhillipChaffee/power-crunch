@@ -83,7 +83,8 @@ interface Result {
 interface Run {
   win: PageWindow;
   ui: Overlay;
-  deps: ClientDeps;
+  /** The page services. Each reader adds its own progress line. */
+  deps: Omit<ClientDeps, "progress">;
   settings: Settings;
   /** The show that was selected when the run started, or null for all shows. */
   focus: Focus;
@@ -176,14 +177,16 @@ async function rank(run: Run, lists: Lists): Promise<void> {
  */
 async function load(run: Run): Promise<void> {
   const { win, ui, deps, settings } = run;
+  const progress = ui.progressLine();
   const crunchyroll = createCrunchyroll({
     ...deps,
+    progress,
     clientId: win.__APP_CONFIG__?.cxApiParams?.accountAuthClientId,
     deviceId:
       /(?:^|; )device_id=([^;]+)/.exec(win.document.cookie)?.[1] ??
       win.crypto.randomUUID(),
   });
-  ui.setProgress("Signing in with your Crunchyroll session", null);
+  progress("Signing in with your Crunchyroll session");
   await crunchyroll.login();
 
   const [watchlist, history, series] = await Promise.all([
@@ -195,6 +198,7 @@ async function load(run: Run): Promise<void> {
     }),
     crunchyroll.catalog(),
   ]);
+  progress(null);
   const watched = new Set(history.map((row) => row.seriesId));
   const catalog = indexCatalog(series);
   const listed = deriveSeen({
@@ -246,12 +250,11 @@ function launch(
   const show = shower(ui);
   const publish = run.focus ? show : showLast(show, cache, settings);
   const { signal } = controller;
-  const deps: ClientDeps = {
+  const deps = {
     fetch: win.fetch.bind(win),
     signal,
     sleep: sleeper(win, signal),
     cache,
-    progress: ui.setProgress,
   };
   void load({ ...run, deps, publish })
     .catch((error: unknown) => {
@@ -263,9 +266,7 @@ function launch(
           : NOTICES.failed(error),
       );
     })
-    .finally(() => {
-      ui.setProgress(null);
-    });
+    .finally(ui.clearProgress);
 }
 
 /**

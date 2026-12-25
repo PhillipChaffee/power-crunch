@@ -1,6 +1,7 @@
 import { bannerParts } from "./banner";
 import { card } from "./card";
 import { builder, type Build } from "./dom";
+import type { ProgressLine } from "./http";
 import { createPicker, type Picker } from "./picker";
 import type { Recommendation } from "./recommend";
 import type { Status } from "./seen";
@@ -36,8 +37,10 @@ export interface OverlayOptions {
 /** The handle that the run uses to fill the dashboard. */
 export interface Overlay {
   close: () => void;
-  /** A null step hides the progress line. A null count shows the step with no number. */
-  setProgress: (step: string | null, remaining?: number | null) => void;
+  /** Opens a progress line for one reader. The dashboard shows the lines of all readers that are at work, in the order in which the lines were opened. Readers that work at the same time must not share a line, because the last writer would hide the others, even after it is done. */
+  progressLine: () => ProgressLine;
+  /** Removes every progress line, because the run ended. A line that was opened before cannot show again. */
+  clearProgress: () => void;
   /** Shows one line above the progress line. Null hides it. */
   setStatus: (text: string | null) => void;
   /** The summary line gives way to the banner while one show is selected. */
@@ -260,6 +263,36 @@ function createHost(
 }
 
 /**
+ * Keeps one progress line for each reader that is at work.
+ * @param draw - Receives all lines as one text, with a line break between two lines. The text is empty when no reader is at work.
+ * @returns The progress functions of the dashboard.
+ */
+function createProgress(
+  draw: (text: string) => void,
+): Pick<Overlay, "progressLine" | "clearProgress"> {
+  const lines: { text?: string | null }[] = [];
+  const redraw = (): void => {
+    draw(lines.flatMap(({ text }) => text ?? []).join("\n"));
+  };
+  return {
+    progressLine() {
+      const line: (typeof lines)[number] = {};
+      lines.push(line);
+      return (step, remaining) => {
+        const count =
+          remaining == null ? "" : ` ${String(remaining)} requests left`;
+        line.text = step && `${step}…${count}`;
+        redraw();
+      };
+    },
+    clearProgress() {
+      lines.length = 0;
+      redraw();
+    },
+  };
+}
+
+/**
  * Opens the dashboard on top of the page.
  * @param page - The page to draw on. The host element also closes the dashboard when it receives `CLOSE_EVENT`.
  * @param options - The first state of the checkboxes and the event handlers.
@@ -293,11 +326,9 @@ export function createOverlay(
 
   return {
     close,
-    setProgress(step, remaining) {
-      const count =
-        remaining == null ? "" : ` ${String(remaining)} requests left`;
-      show(parts.progress, step && `${step}…${count}`);
-    },
+    ...createProgress((text) => {
+      show(parts.progress, text);
+    }),
     setStatus(text) {
       show(parts.status, text);
     },
