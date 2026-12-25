@@ -50,7 +50,7 @@ One result of the strict rule is that a dropped series has no effect in this sta
 
 Both rules are **Decided**. They keep the limits that the code has today.
 
-- AniList is asked about the 150 seeds with the largest weights, in rounds of 30.
+- AniList is asked about the 150 seeds with the largest weights, in rounds of 25. The section "The AniList rate limit" gives the reason for 25.
 - Crunchyroll is asked for the "similar series" of the first 30 seeds, because each seed costs one request.
 
 When both sources are on, seeds 31 to 150 have AniList data only.
@@ -205,6 +205,22 @@ The build met gaps that the rules above did not settle. Each choice below is a *
 | Rank for quality    | The rank is the middle of the tied positions divided by the count minus 1. A rating that is alone ranks 0.5                                                          |
 | Notices             | On a site that is not Crunchyroll, the wrong-site notice wins over the no-source notice                                                                              |
 
+## The AniList rate limit
+
+These facts were measured against the live AniList API on 2026-12-25, after a test on the real Crunchyroll showed long waits.
+
+- AniList allows 30 units each minute. The header `x-ratelimit-limit` says so.
+- A search for one title costs one unit. One request that searches 10 titles costs 10 units.
+- One detail request for 25 series costs one unit.
+- The time between requests is not the cause of the waits.
+
+What follows from the facts. Each point is a **Default**.
+
+- A round holds 25 seeds, so the first round costs 26 units and needs no wait when the minute is fresh. A round of 30 seeds cost 32 units and always ended in a wait.
+- A first run with an empty cache needs about 156 units for 150 seeds. It takes about 5 to 6 minutes, and the picks grow round by round. Later runs use the cache.
+- With both sources on, the list shows as soon as one source has answered, ranked with the sources that have answered so far. It shows again when the other source answers and after each later AniList round.
+- Each source has its own progress line, which goes away when the source is done.
+
 ## How the two changes fit together
 
 - The two changes share code for a control in the header, for the restart of the run, and for the key of the "last result" cache.
@@ -226,7 +242,7 @@ Each step includes unit tests, a browser scenario where the dashboard changes, a
 
 ### The size of the bookmark
 
-- `tests/build.test.ts` fails when the bookmark is 65,536 bytes or more. The bookmark is 62,047 bytes with both changes, so about 3,500 bytes are left.
+- `tests/build.test.ts` fails when the bookmark is 65,536 bytes or more. The bookmark is 63,464 bytes with both changes and the fixes from the first real test, so about 2,000 bytes are left.
 - The focus change did not fit at first. `scripts/build.ts` now removes every space and line break that the parser does not need, and fails the build if the packed script does not parse to the same tokens and the same tree as the readable script.
 - The next feature will reach the limit again. One measured option is left: a different percent-encoding of the bookmark saves about 6,000 bytes.
 - The limit is one more reason that the searchable list uses no library.
