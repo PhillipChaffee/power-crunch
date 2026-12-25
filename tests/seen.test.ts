@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import { indexCatalog } from "../src/catalog";
-import { countByStatus, deriveSeen, pickSeeds } from "../src/seen";
+import {
+  countByStatus,
+  deriveSeen,
+  focusOn,
+  pickSeeds,
+  weightOfOthers,
+} from "../src/seen";
 import {
   DAY,
   NOW,
@@ -126,4 +132,77 @@ test("seeds are positively weighted series ordered by weight, then by recency", 
     "PLANNED",
   ]);
   expect(pickSeeds(seen, 2).map((s) => s.id)).toStrictEqual(["FAVE", "NEW"]);
+});
+
+const LISTS = [
+  seenSeries("DONE"),
+  seenSeries("FAVE", { weight: 1.5, favorite: true }),
+  seenSeries("HALF", { status: "watching", weight: 0.5 }),
+  seenSeries("LATER", { status: "planned", weight: 0.25 }),
+  seenSeries("QUIT", { status: "dropped", weight: -0.5 }),
+];
+const weights = (seen: typeof LISTS): [string, number][] =>
+  seen.map((s) => [s.id, s.weight]);
+
+test("the selected series weighs twice the positive weights of all other series, and they keep their weights", () => {
+  expect(weights(focusOn(LISTS, "HALF"))).toStrictEqual([
+    ["DONE", 1],
+    ["FAVE", 1.5],
+    ["HALF", 5.5],
+    ["LATER", 0.25],
+    ["QUIT", -0.5],
+  ]);
+  expect(weightOfOthers(LISTS, "HALF")).toBe(2.75);
+});
+
+test.each([
+  ["a favorite", "FAVE", 3.5],
+  ["a planned series", "LATER", 6],
+  ["a dropped series", "QUIT", 6.5],
+])(
+  "the new weight replaces the normal weight of %s, so it becomes the first seed",
+  (_, id, weight) => {
+    const focused = focusOn(LISTS, id);
+    expect(focused.find((s) => s.id === id)?.weight).toBe(weight);
+    expect(pickSeeds(focused, 1).map((s) => s.id)).toStrictEqual([id]);
+    expect(countByStatus(focused)).toStrictEqual(countByStatus(LISTS));
+  },
+);
+
+test("the selected series holds two thirds of the positive weight on a list of any size", () => {
+  for (const size of [2, 10, 28, 150]) {
+    const seen = Array.from({ length: size }, (_, i) =>
+      seenSeries(`S${String(i)}`, { weight: i % 2 ? 1 : 0.25 }),
+    );
+    const focused = focusOn(seen, "S0");
+    const total = focused.reduce((all, s) => all + s.weight, 0);
+    expect((focused[0]?.weight ?? 0) / total).toBeCloseTo(2 / 3, 10);
+  }
+});
+
+test("a series with no other positive weight next to it gets a weight of 1", () => {
+  const alone = [
+    seenSeries("ONLY", { status: "planned", weight: 0.25 }),
+    seenSeries("QUIT", { status: "dropped", weight: -0.5 }),
+  ];
+  expect(weights(focusOn(alone, "ONLY"))).toStrictEqual([
+    ["ONLY", 1],
+    ["QUIT", -0.5],
+  ]);
+  expect(weights(focusOn(alone, "QUIT"))).toStrictEqual([
+    ["ONLY", 0.25],
+    ["QUIT", 0.5],
+  ]);
+  expect(weightOfOthers(alone, "ONLY")).toBe(0);
+});
+
+test("focusing returns a new list and leaves the given list as it was", () => {
+  const before = weights(LISTS);
+  const focused = focusOn(LISTS, "DONE");
+  expect(focused).not.toBe(LISTS);
+  expect(weights(LISTS)).toStrictEqual(before);
+
+  const missing = focusOn(LISTS, "NOT-LISTED");
+  expect(missing).not.toBe(LISTS);
+  expect(missing).toStrictEqual(LISTS);
 });

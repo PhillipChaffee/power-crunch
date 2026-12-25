@@ -632,6 +632,7 @@ const STATUS_WEIGHT = {
     dropped: -0.5,
 };
 const FAVORITE_BOOST = 1.5;
+const FOCUS = { share: 2, saidAs: "twice" };
 const STATUS_TESTS = [
     ["planned", (f) => f.episodesWatched === 0 && f.neverWatched],
     [
@@ -704,6 +705,14 @@ function deriveSeen(input) {
             favorite: f.favorite,
         };
     });
+}
+function weightOfOthers(seen, id) {
+    return sum(seen.filter((s) => s.id !== id && s.weight > 0).map((s) => s.weight));
+}
+function focusOn(seen, id) {
+    const others = weightOfOthers(seen, id);
+    const weight = others > 0 ? FOCUS.share * others : 1;
+    return seen.map((s) => (s.id === id ? { ...s, weight } : s));
 }
 function pickSeeds(seen, limit) {
     return seen
