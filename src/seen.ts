@@ -1,4 +1,5 @@
 import type { Catalog } from "./catalog";
+import { sum } from "./tags";
 import { DAY_MS } from "./time";
 
 const STATUS_RULES = {
@@ -13,6 +14,11 @@ const STATUS_WEIGHT: Record<Status, number> = {
   dropped: -0.5,
 };
 const FAVORITE_BOOST = 1.5;
+/**
+ * How many times more the selected series counts than all other series together, and how the dashboard says it.
+ * The number and the word are kept together, so that one cannot change without the other.
+ */
+export const FOCUS = { share: 2, saidAs: "twice" };
 
 export type Status = "completed" | "watching" | "planned" | "dropped";
 
@@ -175,6 +181,30 @@ export function deriveSeen(input: SeenInput): SeenSeries[] {
       favorite: f.favorite,
     };
   });
+}
+
+/**
+ * Adds up the say that the other series keep when one series is selected.
+ * @param seen - The weighted series of the lists.
+ * @param id - The selected series, which is left out.
+ * @returns The sum of the positive weights of every other series. A dropped series has a negative weight and is left out, so the sum is never negative.
+ */
+export function weightOfOthers(seen: SeenSeries[], id: string): number {
+  return sum(
+    seen.filter((s) => s.id !== id && s.weight > 0).map((s) => s.weight),
+  );
+}
+
+/**
+ * Leans the lists toward one series. The series then holds two thirds of the positive weight, whatever the size of the lists.
+ * @param seen - The weighted series from `deriveSeen`.
+ * @param id - The selected series. Its status does not matter, so a planned or a dropped series can be selected.
+ * @returns A new list. The selected series weighs twice the sum of `weightOfOthers`, or 1 when that sum is 0. Every other series is unchanged, and so is the list when it does not hold the id.
+ */
+export function focusOn(seen: SeenSeries[], id: string): SeenSeries[] {
+  const others = weightOfOthers(seen, id);
+  const weight = others > 0 ? FOCUS.share * others : 1;
+  return seen.map((s) => (s.id === id ? { ...s, weight } : s));
 }
 
 /**

@@ -23,6 +23,7 @@ const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
   ".json": "application/json",
+  ".txt": "text/plain",
 };
 const STATUS = { ok: 200, notFound: 404 };
 const HUE = { step: 47, turn: 360 };

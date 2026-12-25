@@ -1,6 +1,6 @@
 const FAMILY = "powerCrunch:";
 // Raise the version when the shape of a cached value changes, so old entries are dropped and not misread.
-const PREFIX = `${FAMILY}2:`;
+const PREFIX = `${FAMILY}4:`;
 
 /** The part of `localStorage` that the cache needs. */
 export interface KeyValueStore {

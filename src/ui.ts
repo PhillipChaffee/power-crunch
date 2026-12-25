@@ -1,68 +1,18 @@
-import { STAR_COUNT } from "./catalog";
+import { bannerParts } from "./banner";
+import { card, counted } from "./card";
+import { builder, type Build } from "./dom";
+import type { ProgressLine } from "./http";
+import { createPicker, type Picker } from "./picker";
 import type { Recommendation } from "./recommend";
 import type { Status } from "./seen";
+import type { Settings } from "./settings";
+import { STATUS_NAMES, type Focus, type Show, type Standing } from "./shows";
+import { CSS } from "./styles";
 
 export const HOST_ID = "power-crunch-host";
 export const CLOSE_EVENT = "power-crunch:close";
 
-/** The data source behind the picks. */
-export type Mode = "anilist" | "crunchyroll-only";
-
-const MODE_TEXT: Record<Mode, string> = {
-  anilist:
-    "Engine: AniList crowd recommendations, ranked with your tag profile.",
-  "crunchyroll-only":
-    'Engine: Crunchyroll only. This page could not reach AniList, so the picks come from Crunchyroll "similar series" lists and categories.',
-};
-
-const STARS = "★★★★★";
-const PERCENT = 100;
-const STATUS_LABELS: [Status, string][] = [
-  ["completed", "Completed"],
-  ["watching", "Watching"],
-  ["planned", "Planned"],
-  ["dropped", "Dropped"],
-];
-
-const CSS = `
-:host { all: initial; }
-* { box-sizing: border-box; }
-.overlay {
-  position: fixed; inset: 0; z-index: 2147483647; overflow-y: auto; padding: 24px clamp(16px, 4vw, 56px) 48px;
-  background: #0b0b0d; color: #f1f1f1;
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-h1 { margin: 0 auto 0 0; font-size: 22px; font-weight: 700; color: #ff640a; }
-button {
-  font: inherit; font-weight: 600; color: #f1f1f1; background: #23252b; border: 1px solid #4a4e58;
-  border-radius: 4px; padding: 8px 14px; cursor: pointer;
-}
-button:hover, button:focus-visible { border-color: #ff640a; color: #ff640a; outline: none; }
-a { color: #ff9a57; }
-.rating { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #dadada; }
-.stars { position: relative; display: inline-block; color: #3a3a42; letter-spacing: 1px; }
-.stars .lit { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: #ffb400; }
-.toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
-.mode, .progress, .notice, .summary { margin: 0 0 10px; }
-.mode { color: #a0a0a0; }
-.mode[data-mode="crunchyroll-only"] { color: #ffd166; }
-.progress { color: #2abdbb; }
-.notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
-.summary { color: #dadada; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
-.card { display: flex; gap: 12px; padding: 12px; background: #141519; border-radius: 6px; min-width: 0; }
-.poster { flex: 0 0 96px; width: 96px; height: 144px; object-fit: cover; border-radius: 4px; background: #23252b; }
-.body { min-width: 0; flex: 1; }
-.title { display: block; font-size: 15px; font-weight: 700; color: #ffffff; text-decoration: none; }
-.title:hover, .title:focus-visible { color: #ff640a; }
-.meta, .reason { margin: 4px 0 0; color: #a0a0a0; font-size: 12.5px; }
-.reason { color: #dadada; }
-.score { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #a0a0a0; }
-.bar { flex: 1; height: 6px; background: #23252b; border-radius: 3px; overflow: hidden; }
-.fill { height: 100%; background: #ff640a; }
-[hidden] { display: none; }
-`;
+const SUMMARY_ORDER: Status[] = ["completed", "watching", "planned", "dropped"];
 
 /** The part of the page that the dashboard draws on. */
 export interface OverlayPage {
@@ -75,136 +25,187 @@ export interface OverlayOptions {
   /** Runs after the dashboard left the page, by button, by Escape, or by a second click on the bookmark. */
   onClose: () => void;
   onRefresh: () => void;
-  onToggleHistory: (checked: boolean) => void;
-  useHistory: boolean;
+  /** Runs when the user changes a checkbox of the settings row. */
+  onToggle: (setting: keyof Settings, checked: boolean) => void;
+  settings: Settings;
+  /** The show that is selected when the dashboard opens, or null for all shows. */
+  focus: Focus;
+  /** Runs when the user selects another show, or all shows with null. It does not run for the choice that is already current. */
+  onFocus: (focus: Focus) => void;
 }
 
 /** The handle that the run uses to fill the dashboard. */
 export interface Overlay {
   close: () => void;
-  /** A null step hides the progress line. A null count shows the step with no number. */
-  setProgress: (step: string | null, remaining?: number | null) => void;
-  setMode: (name: Mode) => void;
+  /** Opens a progress line for one reader. The dashboard shows the lines of all readers that are at work, in the order in which the lines were opened. Readers that work at the same time must not share a line, because the last writer would hide the others, even after it is done. */
+  progressLine: () => ProgressLine;
+  /** Removes every progress line, because the run ended. A line that was opened before cannot show again. */
+  clearProgress: () => void;
+  /** Shows one line above the progress line. Null hides it. */
+  setStatus: (text: string | null) => void;
+  /** The summary line gives way to the banner while one show is selected. */
   setSummary: (summary: {
     counts: Record<Status, number>;
     topTags: string[];
   }) => void;
   setRecommendations: (recommendations: Recommendation[]) => void;
+  /**
+   * Gives the dashboard the series of the lists once they are loaded. From then on the picker and the names on the cards select a show.
+   * A null standing means that all shows shape the picks, so the banner goes away.
+   */
+  setShows: (shows: Show[], standing: Standing | null) => void;
   showNotice: (text: string, link?: { href: string; label: string }) => void;
 }
-
-type Build = <Tag extends keyof HTMLElementTagNameMap>(
-  tag: Tag,
-  props?: Partial<HTMLElementTagNameMap[Tag]>,
-  children?: (Node | string)[],
-) => HTMLElementTagNameMap[Tag];
-
-const percent = (fraction: number): number =>
-  Math.round(Math.min(1, Math.max(0, fraction)) * PERCENT);
 
 const show = (element: HTMLElement, text: string | null): void => {
   Object.assign(element, { textContent: text, hidden: !text });
 };
 
 /**
- * Makes the element factory of a document. Text reaches the page only as text nodes and properties, never as markup.
- * @param doc - The document that owns the new elements.
- * @returns A function that creates an element, assigns its properties, and appends its children.
+ * Draws the settings row: the show picker, the two source checkboxes as one group, then the watch history checkbox.
+ * @param h - The element factory.
+ * @param options - Supplies the first state of each checkbox and the handler that a change is reported to.
+ * @param picker - The searchable list of shows.
+ * @returns The row, with a listener on each checkbox.
  */
-function builder(doc: Document): Build {
-  return (tag, props = {}, children = []) => {
-    const element = Object.assign(doc.createElement(tag), props);
-    element.append(...children);
-    return element;
+function settingsRow(
+  h: Build,
+  options: Pick<OverlayOptions, "settings" | "onToggle">,
+  picker: Picker,
+): HTMLElement {
+  const toggle = (setting: keyof Settings, text: string): HTMLElement => {
+    const box = h("input", {
+      type: "checkbox",
+      checked: options.settings[setting],
+    });
+    box.addEventListener("change", () => {
+      options.onToggle(setting, box.checked);
+    });
+    return h("label", { className: "toggle" }, [box, text]);
   };
-}
-
-/**
- * Draws a star rating as a lit row of stars over a dim one.
- * @param h - The element factory.
- * @param rating - Crunchyroll stars. A value above 5 lights all stars.
- * @returns The rating line.
- */
-function stars(h: Build, rating: number): HTMLElement {
-  const lit = h("span", { className: "lit", textContent: STARS });
-  lit.style.width = `${String((Math.min(rating, STAR_COUNT) / STAR_COUNT) * PERCENT)}%`;
-  return h("p", { className: "rating", title: "Crunchyroll star rating" }, [
-    h("span", { className: "stars", textContent: STARS }, [lit]),
-    h("span", { className: "rating-value", textContent: rating.toFixed(1) }),
-  ]);
-}
-
-/**
- * Draws one recommendation.
- * @param h - The element factory.
- * @param recommendation - A series with no poster gets an empty box. A series with no rating gets no stars.
- * @returns The card, with a link that opens the series in a new tab.
- */
-function card(h: Build, recommendation: Recommendation): HTMLElement {
-  const { series, score, parts, reasons } = recommendation;
-  const poster = series.poster
-    ? h("img", {
-        className: "poster",
-        src: series.poster,
-        alt: "",
-        loading: "lazy",
-      })
-    : h("div", { className: "poster" });
-  const fill = h("div", { className: "fill" });
-  fill.style.width = `${String(percent(score))}%`;
-  const meta = [
-    series.year,
-    series.episodeCount && `${String(series.episodeCount)} episodes`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const reasonLines = [
-    reasons.seeds.length && `Because you watched ${reasons.seeds.join(", ")}`,
-    reasons.tags.length && `Tags: ${reasons.tags.join(", ")}`,
-  ].filter((line) => typeof line === "string");
-  const scoreTitle = `Crowd ${String(percent(parts.crowd))}, taste ${String(percent(parts.taste))}, quality ${String(percent(parts.quality))}`;
-  return h("article", { className: "card" }, [
-    poster,
-    h("div", { className: "body" }, [
-      h("a", {
-        className: "title",
-        href: `/series/${encodeURIComponent(series.id)}/${encodeURIComponent(series.slug)}`,
-        target: "_blank",
-        rel: "noopener",
-        title: series.description,
-        textContent: series.title,
+  return h("div", { className: "settings" }, [
+    picker.element,
+    h("span", { className: "group", role: "group", ariaLabel: "Sources" }, [
+      h("span", {
+        className: "label",
+        ariaHidden: "true",
+        textContent: "Sources",
       }),
-      h("p", { className: "meta", textContent: meta }),
-      ...(series.rating ? [stars(h, series.rating)] : []),
-      h("div", { className: "score", title: scoreTitle }, [
-        h("div", { className: "bar" }, [fill]),
-        h("span", { textContent: String(percent(score)) }),
-      ]),
-      ...reasonLines.map((textContent) =>
-        h("p", { className: "reason", textContent }),
-      ),
+      toggle("anilist", "AniList"),
+      toggle("crunchyroll", "Crunchyroll"),
     ]),
+    toggle("useHistory", "Use watch history for recommendations"),
   ]);
+}
+
+/**
+ * Writes the summary line.
+ * @param summary - The number of series in each status, and the strongest tags of the taste profile.
+ * @returns The statuses that have series, then the tags when there are any.
+ */
+function summaryText(summary: Parameters<Overlay["setSummary"]>[0]): string {
+  const { counts, topTags } = summary;
+  const statusText = SUMMARY_ORDER.filter((status) => counts[status]).map(
+    (status) => `${STATUS_NAMES[status]} ${String(counts[status])}`,
+  );
+  const tagText = topTags.length
+    ? `. Your top tags: ${topTags.join(", ")}.`
+    : "";
+  return `${statusText.join(" · ")}${tagText}`;
+}
+
+/** The parts of the dashboard that show and change the selected show. */
+interface FocusView {
+  picker: Picker;
+  banner: HTMLElement;
+  /** Tells whether one show is selected. */
+  focused: () => boolean;
+  setShows: Overlay["setShows"];
+  /** Makes each name on the cards that is a show of the lists select that show, by click and by keyboard. Every other name stays plain text. */
+  armSeeds: (grid: HTMLElement) => void;
+}
+
+/**
+ * Creates the picker and the banner, and remembers which show is selected.
+ * The picker, the names on the cards, and the way back on the banner all select through one function, so a choice that is already current is never reported.
+ * @param h - The element factory.
+ * @param options - Supplies the show that is selected at first and the handler that another choice is reported to.
+ * @returns The two elements and the functions that keep them up to date. Until the shows are set, the picker is off and the banner has no line about the other series.
+ */
+function createFocusView(
+  h: Build,
+  options: Pick<OverlayOptions, "focus" | "onFocus">,
+): FocusView {
+  let current = options.focus;
+  let known = new Map<string, Show>();
+  const select = (next: Focus): void => {
+    if (next?.id !== current?.id) options.onFocus(next);
+  };
+  const picker = createPicker(h, select);
+  const banner = h("div", { className: "banner" });
+  const back = h("button", {
+    type: "button",
+    textContent: "Back to all shows",
+  });
+  back.addEventListener("click", () => {
+    select(null);
+  });
+  const draw = (standing: Standing | null, shows?: Show[]): void => {
+    picker.set(current, shows);
+    banner.hidden = !current;
+    banner.replaceChildren(
+      ...(current ? [...bannerParts(h, current, standing), back] : []),
+    );
+  };
+  draw(null);
+  return {
+    picker,
+    banner,
+    focused: () => current !== null,
+    setShows(shows, standing) {
+      known = new Map(shows.map((listed) => [listed.id, listed]));
+      current = standing?.show ?? null;
+      draw(standing, shows);
+    },
+    armSeeds(grid) {
+      for (const seed of grid.querySelectorAll<HTMLElement>(".seed")) {
+        const listed = known.get(seed.dataset["id"] as string);
+        if (!listed) continue;
+        seed.setAttribute("role", "button");
+        seed.tabIndex = 0;
+        seed.onclick = () => {
+          select(listed);
+        };
+        seed.onkeydown = (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          // Space would scroll the page.
+          event.preventDefault();
+          select(listed);
+        };
+      }
+    },
+  };
 }
 
 /**
  * Creates the elements of the dashboard, not yet attached to the page.
  * @param h - The element factory.
- * @param useHistory - The first state of the watch history checkbox.
+ * @param settings - The settings row.
+ * @param banner - The banner of the selected show. It takes the place of the summary line.
  * @returns The elements that change later, and `overlay`, the root that holds them all.
  */
 function buildParts(
   h: Build,
-  useHistory: boolean,
+  settings: HTMLElement,
+  banner: HTMLElement,
 ): Record<
-  "mode" | "progress" | "notice" | "summary" | "grid" | "overlay",
+  "status" | "progress" | "notice" | "summary" | "grid" | "overlay",
   HTMLElement
 > & {
   refreshButton: HTMLButtonElement;
   closeButton: HTMLButtonElement;
-  historyBox: HTMLInputElement;
 } {
-  const mode = h("p", { className: "mode", hidden: true });
+  const status = h("p", { className: "status", hidden: true });
   const progress = h("p", { className: "progress", hidden: true });
   const notice = h("p", { className: "notice", hidden: true });
   const summary = h("p", { className: "summary", hidden: true });
@@ -214,26 +215,22 @@ function buildParts(
     textContent: "Refresh data",
   });
   const closeButton = h("button", { type: "button", textContent: "Close" });
-  const historyBox = h("input", { type: "checkbox", checked: useHistory });
-  const historyToggle = h("label", { className: "toggle" }, [
-    historyBox,
-    "Use watch history for recommendations",
-  ]);
   const overlay = h("div", { className: "overlay" }, [
     h("header", {}, [
       h("h1", { textContent: "Power Crunch" }),
-      historyToggle,
       refreshButton,
       closeButton,
     ]),
-    mode,
+    settings,
+    status,
     progress,
     notice,
+    banner,
     summary,
     grid,
   ]);
   return {
-    mode,
+    status,
     progress,
     notice,
     summary,
@@ -241,7 +238,6 @@ function buildParts(
     overlay,
     refreshButton,
     closeButton,
-    historyBox,
   };
 }
 
@@ -267,9 +263,39 @@ function createHost(
 }
 
 /**
+ * Keeps one progress line for each reader that is at work.
+ * @param draw - Receives all lines as one text, with a line break between two lines. The text is empty when no reader is at work.
+ * @returns The progress functions of the dashboard.
+ */
+function createProgress(
+  draw: (text: string) => void,
+): Pick<Overlay, "progressLine" | "clearProgress"> {
+  const lines: { text?: string | null }[] = [];
+  const redraw = (): void => {
+    draw(lines.flatMap(({ text }) => text ?? []).join("\n"));
+  };
+  return {
+    progressLine() {
+      const line: (typeof lines)[number] = {};
+      lines.push(line);
+      return (step, remaining) => {
+        const count =
+          remaining == null ? "" : ` ${counted(remaining, "request")} left`;
+        line.text = step && `${step}…${count}`;
+        redraw();
+      };
+    },
+    clearProgress() {
+      lines.length = 0;
+      redraw();
+    },
+  };
+}
+
+/**
  * Opens the dashboard on top of the page.
  * @param page - The page to draw on. The host element also closes the dashboard when it receives `CLOSE_EVENT`.
- * @param options - The first checkbox state and the event handlers.
+ * @param options - The first state of the checkboxes and the event handlers.
  * @returns The handle that fills and closes the dashboard.
  */
 export function createOverlay(
@@ -278,7 +304,9 @@ export function createOverlay(
 ): Overlay {
   const doc = page.document;
   const h = builder(doc);
-  const parts = buildParts(h, options.useHistory);
+  const focus = createFocusView(h, options);
+  const settings = settingsRow(h, options, focus.picker);
+  const parts = buildParts(h, settings, focus.banner);
   const host = createHost(page, h, parts.overlay);
 
   const onKey = (event: KeyboardEvent): void => {
@@ -291,9 +319,6 @@ export function createOverlay(
   };
 
   parts.refreshButton.addEventListener("click", options.onRefresh);
-  parts.historyBox.addEventListener("change", () => {
-    options.onToggleHistory(parts.historyBox.checked);
-  });
   parts.closeButton.addEventListener("click", close);
   host.addEventListener(CLOSE_EVENT, close);
   doc.addEventListener("keydown", onKey);
@@ -301,28 +326,24 @@ export function createOverlay(
 
   return {
     close,
-    setProgress(step, remaining) {
-      const count =
-        remaining == null ? "" : ` ${String(remaining)} requests left`;
-      show(parts.progress, step && `${step}…${count}`);
+    ...createProgress((text) => {
+      show(parts.progress, text);
+    }),
+    setStatus(text) {
+      show(parts.status, text);
     },
-    setMode(name) {
-      show(parts.mode, MODE_TEXT[name]);
-      parts.mode.dataset["mode"] = name;
-    },
-    setSummary({ counts, topTags }) {
-      const statusText = STATUS_LABELS.filter(([status]) => counts[status]).map(
-        ([status, label]) => `${label} ${String(counts[status])}`,
-      );
-      const tagText = topTags.length
-        ? `. Your top tags: ${topTags.join(", ")}.`
-        : "";
-      show(parts.summary, `${statusText.join(" · ")}${tagText}`);
+    setSummary(summary) {
+      show(parts.summary, focus.focused() ? null : summaryText(summary));
     },
     setRecommendations(recommendations) {
       parts.grid.replaceChildren(
         ...recommendations.map((recommendation) => card(h, recommendation)),
       );
+      focus.armSeeds(parts.grid);
+    },
+    setShows(shows, standing) {
+      focus.setShows(shows, standing);
+      focus.armSeeds(parts.grid);
     },
     showNotice(text, link) {
       show(parts.notice, text);

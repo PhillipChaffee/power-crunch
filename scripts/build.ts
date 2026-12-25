@@ -107,13 +107,56 @@ function assertStandalone(label: string, code: string): void {
   }
 }
 
-// Indentation costs three bytes for each space once percent-encoded.
-const compact = (code: string): string =>
-  code
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("//"))
-    .join("\n");
+/**
+ * Reads a script as the parser does.
+ * @param code - A script. Comments are not tokens, so they are left out.
+ * @returns The text of each token in source order, and the kinds of all syntax nodes as one string, which names the parse tree.
+ */
+function parse(code: string): { tokens: string[]; tree: string } {
+  const file = ts.createSourceFile(
+    "bookmark.js",
+    code,
+    ts.ScriptTarget.ES2022,
+    false,
+    ts.ScriptKind.JS,
+  );
+  const tokens: string[] = [];
+  const kinds: ts.SyntaxKind[] = [];
+  const visit = (node: ts.Node): void => {
+    kinds.push(node.kind);
+    const children = node.getChildren(file);
+    children.forEach(visit);
+    if (!children.length && node.getWidth(file)) {
+      tokens.push(node.getText(file));
+    }
+  };
+  visit(file);
+  return { tokens, tree: kinds.join() };
+}
+
+// Two words, two operators, or a number and a dot would read as another token when joined.
+const MUST_STAY_APART = /[\w$\u0080-\uffff]{2}|[-+*/<>=!&|?.%^~]{2}|\d\./;
+
+/**
+ * Removes the whitespace that no parser needs. Each space or line break costs three bytes once percent-encoded.
+ * @param code - The readable script. The compiler ends every statement with a semicolon, so no line break is needed.
+ * @returns The same tokens with a space only where two tokens would join into another one.
+ * @throws {Error} When the packed script does not parse to the same tokens and the same tree.
+ */
+function pack(code: string): string {
+  const readable = parse(code);
+  let packed = "";
+  for (const token of readable.tokens) {
+    const seam = packed.slice(-1) + token.slice(0, 1);
+    packed += (MUST_STAY_APART.test(seam) ? " " : "") + token;
+  }
+  const reread = parse(packed);
+  const same =
+    reread.tree === readable.tree &&
+    reread.tokens.join("\n") === readable.tokens.join("\n");
+  if (!same) throw new Error("The packed script is not the readable script");
+  return packed;
+}
 
 const escapeHtml = (text: string): string =>
   text
@@ -162,10 +205,10 @@ export function renderArtifacts(): Record<string, string> {
     return `// ---- ${name} ----\n${body.trim()}\n`;
   });
   const readable = `(() => {\n'use strict';\n${modules.join("\n")}})();\n`;
-  const compacted = compact(readable);
+  const packed = pack(readable);
   assertStandalone("dist/power-crunch.js", readable);
-  assertStandalone("dist/bookmarklet.txt", compacted);
-  const bookmarklet = `javascript:${encodeURIComponent(compacted)}`;
+  assertStandalone("dist/bookmarklet.txt", packed);
+  const bookmarklet = `javascript:${encodeURIComponent(packed)}`;
   return {
     "dist/power-crunch.js": readable,
     "dist/bookmarklet.txt": bookmarklet,

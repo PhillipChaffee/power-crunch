@@ -1,33 +1,12 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import type { Recommendation } from "../src/recommend";
-import {
-  CLOSE_EVENT,
-  HOST_ID,
-  createOverlay,
-  type OverlayOptions,
-} from "../src/ui";
+import { CLOSE_EVENT, HOST_ID } from "../src/ui";
 import { series } from "./support/builders";
-import { createPage, dashboard } from "./support/page";
+import { openDashboard } from "./support/overlay";
+import type { createPage } from "./support/page";
+import { LABELS } from "./support/scene";
 
-/**
- * Opens the dashboard on an empty page, with spies for its event handlers.
- * @param options - Overrides, for example the first checkbox state.
- * @returns The page, the dashboard handle, the spies, and a reader for what the user sees.
- */
-function open(options: Partial<OverlayOptions> = {}) {
-  const page = createPage();
-  const handlers = {
-    onClose: vi.fn<() => void>(),
-    onRefresh: vi.fn<() => void>(),
-    onToggleHistory: vi.fn<(checked: boolean) => void>(),
-  };
-  const ui = createOverlay(page, {
-    useHistory: false,
-    ...handlers,
-    ...options,
-  });
-  return { page, ui, handlers, view: dashboard(page) };
-}
+const open = openDashboard;
 
 const pick = (extra: Partial<Recommendation> = {}): Recommendation => ({
   series: series("GPICK", {
@@ -40,7 +19,13 @@ const pick = (extra: Partial<Recommendation> = {}): Recommendation => ({
   }),
   score: 0.64,
   parts: { crowd: 1, taste: 0.5, quality: 0.8 },
-  reasons: { seeds: ["Iron Tide", "Wolfpath"], tags: ["Action", "Magic"] },
+  reasons: {
+    seeds: [
+      { id: "TIDE", title: "Iron Tide" },
+      { id: "WOLF", title: "Wolfpath" },
+    ],
+    tags: ["Action", "Magic"],
+  },
   ...extra,
 });
 const press = (page: ReturnType<typeof createPage>, key: string): void => {
@@ -50,7 +35,7 @@ const press = (page: ReturnType<typeof createPage>, key: string): void => {
 };
 
 test("the dashboard opens in a shadow root with one adopted stylesheet and no injected style", () => {
-  const { page, view } = open({ useHistory: true });
+  const { page, view } = open();
 
   expect(page.document.body.children).toHaveLength(1);
   expect(page.document.body.firstElementChild?.id).toBe(HOST_ID);
@@ -60,35 +45,113 @@ test("the dashboard opens in a shadow root with one adopted stylesheet and no in
     "Refresh data",
     "Close",
   ]);
-  expect(view.root().querySelector("input")?.checked).toBe(true);
-  expect(view.text(".toggle")).toBe("Use watch history for recommendations");
-  for (const line of [".mode", ".progress", ".notice", ".summary"]) {
+  const lines = [".status", ".progress", ".notice", ".banner", ".summary"];
+  for (const line of lines) {
     expect(view.text(line)).toBeNull();
   }
 });
 
-test("progress shows the step, the requests that are left, or nothing", () => {
+test("the header holds the title and the buttons, and one settings row under it holds the picker and every checkbox", () => {
+  const { view } = open({
+    settings: { anilist: false, crunchyroll: true, useHistory: true },
+  });
+  const [overlay] = view.all(".overlay");
+  const kinds = [...(overlay?.children ?? [])].map(
+    (child) => child.className || child.localName,
+  );
+
+  expect(kinds).toStrictEqual([
+    "header",
+    "settings",
+    "status",
+    "progress",
+    "notice",
+    "banner",
+    "summary",
+    "grid",
+  ]);
+  expect(view.all("header > *").map((part) => part.textContent)).toStrictEqual([
+    "Power Crunch",
+    "Refresh data",
+    "Close",
+  ]);
+  expect(
+    view.all(".settings > *").map((part) => part.textContent),
+  ).toStrictEqual([
+    "Recommend from",
+    "SourcesAniListCrunchyroll",
+    LABELS.useHistory,
+  ]);
+  expect(view.all(".group > *").map((part) => part.textContent)).toStrictEqual([
+    "Sources",
+    LABELS.anilist,
+    LABELS.crunchyroll,
+  ]);
+  expect(
+    Object.values(LABELS).map((label) => view.checkbox(label).checked),
+  ).toStrictEqual([false, true, true]);
+});
+
+const CATALOG_STEP = "Reading the Crunchyroll catalog";
+
+test("a progress line shows the step, the requests that are left, or nothing", () => {
   const { ui, view } = open();
-  ui.setProgress("Reading your watchlist", null);
+  const line = ui.progressLine();
+  expect(view.text(".progress")).toBeNull();
+  line("Reading your watchlist", null);
   expect(view.text(".progress")).toBe("Reading your watchlist…");
-  ui.setProgress("Reading the Crunchyroll catalog", 3);
+  line(CATALOG_STEP, 3);
   expect(view.text(".progress")).toBe(
     "Reading the Crunchyroll catalog… 3 requests left",
   );
-  ui.setProgress("Reading the Crunchyroll catalog");
+  line(CATALOG_STEP, 1);
+  expect(view.text(".progress")).toBe(
+    "Reading the Crunchyroll catalog… 1 request left",
+  );
+  line(CATALOG_STEP);
   expect(view.text(".progress")).toBe("Reading the Crunchyroll catalog…");
-  ui.setProgress(null);
+  line(null);
   expect(view.text(".progress")).toBeNull();
 });
 
-test("the mode line names the engine and marks the fallback", () => {
+const SIMILAR_STEP = "Reading similar series";
+
+test("each reader has its own progress line, and the lines keep the order in which they were opened", () => {
   const { ui, view } = open();
-  ui.setMode("anilist");
-  expect(view.text(".mode")).toMatch(/^Engine: AniList crowd recommendations/);
-  expect(view.all(".mode")[0]?.dataset["mode"]).toBe("anilist");
-  ui.setMode("crunchyroll-only");
-  expect(view.text(".mode")).toMatch(/could not reach AniList/);
-  expect(view.all(".mode")[0]?.dataset["mode"]).toBe("crunchyroll-only");
+  const [anilist, similar] = [ui.progressLine(), ui.progressLine()];
+  similar(SIMILAR_STEP, 8);
+  anilist("Asking AniList", 3);
+  anilist("Waiting for AniList");
+  expect(view.text(".progress")).toBe(
+    "Waiting for AniList…\nReading similar series… 8 requests left",
+  );
+
+  similar(null);
+  expect(view.text(".progress")).toBe("Waiting for AniList…");
+  similar(null);
+  expect(view.text(".progress")).toBe("Waiting for AniList…");
+});
+
+test("when the run ends, every progress line goes away and cannot show again", () => {
+  const { ui, view } = open();
+  const [anilist, similar] = [ui.progressLine(), ui.progressLine()];
+  anilist("Waiting for AniList");
+  similar(SIMILAR_STEP, 2);
+  ui.clearProgress();
+  expect(view.text(".progress")).toBeNull();
+
+  similar(SIMILAR_STEP, 1);
+  expect(view.text(".progress")).toBeNull();
+  ui.progressLine()("Signing in");
+  expect(view.text(".progress")).toBe("Signing in…");
+});
+
+test("the status line shows a text, or nothing", () => {
+  const { ui, view } = open();
+  ui.setStatus("This page could not reach AniList.");
+  expect(view.text(".status")).toBe("This page could not reach AniList.");
+  ui.setStatus(null);
+  expect(view.text(".status")).toBeNull();
 });
 
 test("the summary lists the statuses that have series, then the top tags", () => {
@@ -161,6 +224,14 @@ test("a card leaves out what the series does not have", () => {
   expect(view.all(".card")).toStrictEqual([]);
 });
 
+test('a card with one episode says "1 episode"', () => {
+  const { ui, view } = open();
+  ui.setRecommendations([
+    pick({ series: series("GFILM", { year: null, episodeCount: 1 }) }),
+  ]);
+  expect(view.text(".meta")).toBe("1 episode");
+});
+
 test("a notice shows text, and a link when one is given", () => {
   const { ui, view } = open();
   ui.showNotice("Your watchlist is empty.");
@@ -174,18 +245,22 @@ test("a notice shows text, and a link when one is given", () => {
   );
 });
 
-test("the buttons and the checkbox report to their handlers", () => {
+test("the buttons and the checkboxes report to their handlers", () => {
   const { handlers, view } = open();
   const [refresh] = view.all("button");
-  const box = view.root().querySelector("input");
 
   refresh?.click();
   expect(handlers.onRefresh).toHaveBeenCalledTimes(1);
 
-  box?.click();
-  expect(handlers.onToggleHistory).toHaveBeenLastCalledWith(true);
-  box?.click();
-  expect(handlers.onToggleHistory).toHaveBeenLastCalledWith(false);
+  view.checkbox(LABELS.useHistory).click();
+  expect(handlers.onToggle).toHaveBeenLastCalledWith("useHistory", true);
+  view.checkbox(LABELS.useHistory).click();
+  expect(handlers.onToggle).toHaveBeenLastCalledWith("useHistory", false);
+  view.checkbox(LABELS.anilist).click();
+  expect(handlers.onToggle).toHaveBeenLastCalledWith("anilist", false);
+  view.checkbox(LABELS.crunchyroll).click();
+  expect(handlers.onToggle).toHaveBeenLastCalledWith("crunchyroll", false);
+  expect(handlers.onToggle).toHaveBeenCalledTimes(4);
   expect(handlers.onClose).not.toHaveBeenCalled();
 });
 

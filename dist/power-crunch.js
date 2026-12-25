@@ -1,241 +1,8 @@
 (() => {
 'use strict';
-// ---- catalog ----
-const STAR_COUNT = 5;
-function normalizeTitle(title) {
-    return (title ?? "")
-        .normalize("NFKD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "");
-}
-function indexCatalog(seriesList) {
-    const keyed = (key) => new Map(seriesList.filter((s) => key(s)).map((s) => [key(s), s]));
-    return {
-        byId: keyed((s) => s.id),
-        bySlug: keyed((s) => s.slug),
-        byTitle: keyed((s) => normalizeTitle(s.title)),
-    };
-}
-
-// ---- time ----
-const MS_PER_SECOND = 1000;
-const DAY_MS = 86_400_000;
-
-// ---- http ----
-const TOO_MANY_REQUESTS = 429;
-function retryAfterMs(response) {
-    return Number(response.headers.get("Retry-After")) * MS_PER_SECOND;
-}
-
-// ---- anilist ----
-const CACHE_DAYS = 30;
-const ANILIST_SCALE = 100;
-const SMALLEST_SPLIT = 2;
-const ANILIST = {
-    url: "https://graphql.anilist.co",
-    spacingMs: 300,
-    searchBatch: 10,
-    searchResults: 5,
-    detailBatch: 25,
-    recommendations: 20,
-    tagsKept: 12,
-    retries: 3,
-    minWaitMs: 1000,
-    maxWaitMs: 120000,
-    fallbackWaitMs: 60000,
-    ttlMs: CACHE_DAYS * DAY_MS,
-};
-const LINK_FIELDS = "id title { romaji english } externalLinks { site url }";
-const MEDIA_FIELDS = `${LINK_FIELDS} genres tags { name rank } averageScore popularity`;
-const DETAIL_QUERY = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { ${MEDIA_FIELDS}
-  recommendations(sort: RATING_DESC, perPage: ${String(ANILIST.recommendations)}) { nodes { rating mediaRecommendation { ${MEDIA_FIELDS} } } } } } }`;
-function searchQuery(count) {
-    const indexes = Array.from({ length: count }, (_, i) => String(i));
-    const variables = indexes.map((i) => `$t${i}: String`).join(", ");
-    const fields = indexes.map((i) => `s${i}: Page(perPage: ${String(ANILIST.searchResults)}) { media(search: $t${i}, type: ANIME) { ${LINK_FIELDS} } }`);
-    return `query (${variables}) { ${fields.join(" ")} }`;
-}
-class RejectedQuery extends Error {
-}
-function crunchyrollLink(externalLinks) {
-    const url = (externalLinks ?? []).find((link) => link.site === "Crunchyroll")?.url;
-    if (!url)
-        return {};
-    try {
-        const parts = new URL(url).pathname.split("/").filter(Boolean);
-        const at = parts.indexOf("series");
-        if (at < 0)
-            return { crSlug: parts.at(-1) };
-        const [crId, crSlug] = parts.slice(at + 1);
-        return { crId, crSlug };
-    }
-    catch {
-        return {};
-    }
-}
-function tagEntries(media) {
-    const ranked = [...(media.tags ?? [])]
-        .sort((a, b) => b.rank - a.rank)
-        .slice(0, ANILIST.tagsKept);
-    return [
-        ...new Map([
-            ...ranked.map((tag) => [
-                tag.name,
-                tag.rank / ANILIST_SCALE,
-            ]),
-            ...(media.genres ?? []).map((name) => [name, 1]),
-        ]),
-    ];
-}
-function trimMedia(media) {
-    return {
-        id: media.id,
-        titles: [media.title?.english, media.title?.romaji].filter((title) => Boolean(title)),
-        tags: tagEntries(media),
-        quality: media.averageScore ? media.averageScore / ANILIST_SCALE : null,
-        popularity: media.popularity ?? 0,
-        ...crunchyrollLink(media.externalLinks),
-    };
-}
-function trimDetail(media) {
-    const recs = (media.recommendations?.nodes ?? []).flatMap((node) => node.mediaRecommendation
-        ? [
-            {
-                rating: node.rating ?? 0,
-                media: trimMedia(node.mediaRecommendation),
-            },
-        ]
-        : []);
-    return { media: trimMedia(media), recs };
-}
-function sameTitle(seed, media) {
-    const wanted = normalizeTitle(seed.title);
-    return (wanted !== "" &&
-        media.titles.some((title) => normalizeTitle(title) === wanted));
-}
-const MATCH_RULES = [
-    (seed, media) => media.crId === seed.id,
-    sameTitle,
-];
-function pickMatch(seed, results) {
-    for (const rule of MATCH_RULES) {
-        const hit = results.find((media) => rule(seed, media));
-        if (hit)
-            return hit;
-    }
-    return null;
-}
-function waitMs(response, now) {
-    const retryAfter = retryAfterMs(response);
-    const untilReset = Number(response.headers.get("X-RateLimit-Reset")) * MS_PER_SECOND - now;
-    const wait = retryAfter || (untilReset > 0 ? untilReset : ANILIST.fallbackWaitMs);
-    return Math.min(ANILIST.maxWaitMs, Math.max(ANILIST.minWaitMs, wait));
-}
-async function post(deps, query, variables) {
-    const { fetch, sleep, progress, now = () => Date.now() } = deps;
-    for (let attempt = 0;; attempt += 1) {
-        await sleep(ANILIST.spacingMs);
-        const response = await fetch(ANILIST.url, {
-            method: "POST",
-            credentials: "omit",
-            signal: deps.signal ?? null,
-            headers: {
-                "Content-Type": "application/json",
-                Accept: "application/json",
-            },
-            body: JSON.stringify({ query, variables }),
-        });
-        deps.signal?.throwIfAborted();
-        if (response.status === TOO_MANY_REQUESTS) {
-            if (attempt >= ANILIST.retries) {
-                throw new Error("AniList rate limit did not clear");
-            }
-            const wait = waitMs(response, now());
-            progress(`Waiting ${String(Math.ceil(wait / MS_PER_SECOND))} s for the AniList rate limit`, null);
-            await sleep(wait);
-            continue;
-        }
-        const body = (await response.json().catch(() => null));
-        if (!response.ok || !body?.data) {
-            throw new RejectedQuery(`AniList answered ${String(response.status)}`);
-        }
-        return body.data;
-    }
-}
-async function halving(batch, run) {
-    try {
-        return await run(batch);
-    }
-    catch (error) {
-        if (!(error instanceof RejectedQuery) || batch.length < SMALLEST_SPLIT) {
-            throw error;
-        }
-        const middle = batch.length >> 1;
-        return [
-            ...(await halving(batch.slice(0, middle), run)),
-            ...(await halving(batch.slice(middle), run)),
-        ];
-    }
-}
-async function inBatches(deps, items, batch) {
-    const results = [];
-    for (let start = 0; start < items.length; start += batch.size) {
-        deps.progress("Asking AniList about your series", Math.ceil((items.length - start) / batch.size));
-        results.push(...(await halving(items.slice(start, start + batch.size), batch.run)));
-    }
-    return results;
-}
-function createAnilist(deps) {
-    const { cache } = deps;
-    const search = async (seeds) => {
-        const variables = Object.fromEntries(seeds.map((seed, i) => [`t${String(i)}`, seed.title]));
-        const data = await post(deps, searchQuery(seeds.length), variables);
-        return seeds.map((seed, i) => ({
-            seed,
-            match: pickMatch(seed, (data[`s${String(i)}`]?.media ?? []).map(trimMedia)),
-        }));
-    };
-    const details = async (ids) => {
-        const data = await post(deps, DETAIL_QUERY, { ids });
-        return (data["Page"]?.media ?? []).map(trimDetail);
-    };
-    return {
-        async lookup(seeds) {
-            const found = new Map();
-            const missing = [];
-            for (const seed of seeds) {
-                const cached = cache.get(`anilist:${seed.id}`, ANILIST.ttlMs);
-                if (cached === undefined)
-                    missing.push(seed);
-                else
-                    found.set(seed.id, cached);
-            }
-            const searched = await inBatches(deps, missing, {
-                size: ANILIST.searchBatch,
-                run: search,
-            });
-            const ids = [
-                ...new Set(searched.flatMap(({ match }) => (match ? [match.id] : []))),
-            ];
-            const detailed = await inBatches(deps, ids, {
-                size: ANILIST.detailBatch,
-                run: details,
-            });
-            const byId = new Map(detailed.map((detail) => [detail.media.id, detail]));
-            for (const { seed, match } of searched) {
-                const value = (match && byId.get(match.id)) ?? null;
-                cache.set(`anilist:${seed.id}`, value);
-                found.set(seed.id, value);
-            }
-            return found;
-        },
-    };
-}
-
 // ---- cache ----
 const FAMILY = "powerCrunch:";
-const PREFIX = `${FAMILY}2:`;
+const PREFIX = `${FAMILY}4:`;
 function createCache(storage, now = () => Date.now()) {
     const read = (key) => {
         try {
@@ -272,6 +39,24 @@ function createCache(storage, now = () => Date.now()) {
     };
 }
 
+// ---- catalog ----
+const STAR_COUNT = 5;
+function normalizeTitle(title) {
+    return (title ?? "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "");
+}
+function indexCatalog(seriesList) {
+    const keyed = (key) => new Map(seriesList.filter((s) => key(s)).map((s) => [key(s), s]));
+    return {
+        byId: keyed((s) => s.id),
+        bySlug: keyed((s) => s.slug),
+        byTitle: keyed((s) => normalizeTitle(s.title)),
+    };
+}
+
 // ---- tags ----
 function sum(numbers) {
     return numbers.reduce((total, n) => total + n, 0);
@@ -286,7 +71,6 @@ function cosine(a, b) {
 }
 
 // ---- candidates ----
-const NEUTRAL_QUALITY = 0.5;
 function mapToCatalog(media, catalog) {
     const keyed = (index, key) => key === undefined ? undefined : index.get(key);
     return (keyed(catalog.byId, media.crId) ??
@@ -295,84 +79,86 @@ function mapToCatalog(media, catalog) {
             .map((title) => catalog.byTitle.get(normalizeTitle(title)))
             .find(Boolean));
 }
-const catalogQuality = (series) => series?.rating ? series.rating / STAR_COUNT : NEUTRAL_QUALITY;
-function candidatePool() {
-    const pool = new Map();
-    const candidateFor = (crId) => {
-        const known = pool.get(crId);
+function spread(votes) {
+    const total = sum(votes.map(([, weight]) => weight));
+    const shares = new Map();
+    for (const [crId, weight] of votes) {
+        shares.set(crId, (shares.get(crId) ?? 0) + weight / total);
+    }
+    return shares;
+}
+function mergeMedia(facts, media) {
+    for (const [name, value] of media.tags) {
+        facts.tags.set(name, Math.max(facts.tags.get(name) ?? 0, value));
+    }
+    if (media.quality !== null) {
+        facts.quality = Math.max(facts.quality ?? 0, media.quality);
+    }
+    facts.popularity = Math.max(facts.popularity, media.popularity);
+}
+function sharesFromAnilist(lookups, catalog) {
+    const shares = new Map();
+    const facts = new Map();
+    const seedTags = new Map();
+    const factsFor = (crId) => {
+        const known = facts.get(crId);
         if (known)
             return known;
         const created = {
-            crId,
             tags: new Map(),
             quality: null,
             popularity: 0,
-            crowd: [],
         };
-        pool.set(crId, created);
+        facts.set(crId, created);
         return created;
     };
-    const addShare = (candidate, seedId, share) => {
-        const entry = candidate.crowd.find((c) => c.seedId === seedId);
-        if (entry)
-            entry.share += share;
-        else
-            candidate.crowd.push({ seedId, share });
-    };
-    return { candidateFor, addShare, list: () => [...pool.values()] };
-}
-function mergeMedia(candidate, media) {
-    for (const [name, value] of media.tags) {
-        candidate.tags.set(name, Math.max(candidate.tags.get(name) ?? 0, value));
-    }
-    if (media.quality !== null) {
-        candidate.quality = Math.max(candidate.quality ?? 0, media.quality);
-    }
-    candidate.popularity = Math.max(candidate.popularity, media.popularity);
-}
-function candidatesFromAnilist(lookups, catalog) {
-    const pool = candidatePool();
-    const seedTags = new Map();
     for (const [seedId, lookup] of lookups) {
         if (!lookup)
             continue;
         seedTags.set(seedId, new Map(lookup.media.tags));
-        const positive = lookup.recs.filter((rec) => rec.rating > 0);
-        const total = sum(positive.map((rec) => rec.rating));
-        for (const rec of positive) {
-            const series = mapToCatalog(rec.media, catalog);
+        const votes = [];
+        for (const { rating, media } of lookup.recs) {
+            const series = rating > 0 ? mapToCatalog(media, catalog) : undefined;
             if (!series)
                 continue;
-            const candidate = pool.candidateFor(series.id);
-            mergeMedia(candidate, rec.media);
-            pool.addShare(candidate, seedId, rec.rating / total);
+            mergeMedia(factsFor(series.id), media);
+            votes.push([series.id, rating]);
+        }
+        if (votes.length)
+            shares.set(seedId, spread(votes));
+    }
+    return { shares, facts, seedTags };
+}
+function sharesFromSimilar(similar, catalog) {
+    const shares = new Map();
+    for (const [seedId, ids] of similar) {
+        const votes = ids
+            .filter((id) => catalog.byId.has(id))
+            .map((id, rank) => [id, 1 / (rank + 1)]);
+        if (votes.length)
+            shares.set(seedId, spread(votes));
+    }
+    return shares;
+}
+function mergeShares(seedIds, sources, facts = new Map()) {
+    const crowds = new Map();
+    for (const seedId of seedIds) {
+        const answers = sources.flatMap((shares) => {
+            const answer = shares.get(seedId);
+            return answer ? [answer] : [];
+        });
+        const merged = new Map();
+        for (const [crId, share] of answers.flatMap((answer) => [...answer])) {
+            merged.set(crId, (merged.get(crId) ?? 0) + share / answers.length);
+        }
+        for (const [crId, share] of merged) {
+            crowds.set(crId, [...(crowds.get(crId) ?? []), { seedId, share }]);
         }
     }
-    const candidates = pool.list().map((c) => ({
-        ...c,
-        quality: c.quality ?? catalogQuality(catalog.byId.get(c.crId)),
-    }));
-    return { seedTags, candidates };
-}
-function candidatesFromSimilar(similar, catalog) {
-    const pool = candidatePool();
-    for (const [seedId, ids] of similar) {
-        const known = ids
-            .map((id) => catalog.byId.get(id))
-            .filter((series) => series !== undefined);
-        const total = sum(known.map((_, rank) => 1 / (rank + 1)));
-        known.forEach((series, rank) => {
-            const candidate = pool.candidateFor(series.id);
-            candidate.tags = categoryTags(series);
-            candidate.popularity = series.ratingCount;
-            pool.addShare(candidate, seedId, 1 / (rank + 1) / total);
-        });
-    }
-    const candidates = pool.list().map((c) => ({
-        ...c,
-        quality: catalogQuality(catalog.byId.get(c.crId)),
-    }));
-    return { seedTags: new Map(), candidates };
+    return [...crowds].map(([crId, crowd]) => {
+        const anilist = facts.get(crId);
+        return { crId, crowd, ...(anilist && { anilist }) };
+    });
 }
 
 // ---- crunchyroll-panels ----
@@ -418,6 +204,16 @@ function toHistoryRow(item) {
 }
 function hasSeries(row) {
     return Boolean(row.seriesId);
+}
+
+// ---- time ----
+const MS_PER_SECOND = 1000;
+const DAY_MS = 86_400_000;
+
+// ---- http ----
+const TOO_MANY_REQUESTS = 429;
+function retryAfterMs(response) {
+    return Number(response.headers.get("Retry-After")) * MS_PER_SECOND;
 }
 
 // ---- crunchyroll-session ----
@@ -660,6 +456,7 @@ const SCORING = {
     taste: 0.3,
     quality: 0.15,
     popularityPenalty: 0.05,
+    neutralQuality: 0.5,
     mmrLambda: 0.75,
     mmrPool: 90,
     limit: 30,
@@ -667,21 +464,111 @@ const SCORING = {
     profileTagCount: 8,
 };
 const byDescending = (value) => (a, b) => value(b) - value(a);
+const meanOr = (values, whenEmpty) => values.length ? sum(values) / values.length : whenEmpty;
 function buildProfile(seen, tagsOf) {
     const profile = new Map();
     for (const s of seen) {
-        for (const [name, value] of tagsOf(s.id)) {
+        for (const [name, value] of tagsOf(s.id) ?? []) {
             profile.set(name, (profile.get(name) ?? 0) + s.weight * value);
         }
     }
     return profile;
+}
+function lensesFor(input) {
+    const { sources, seen, seedTags, catalog } = input;
+    const facts = (series) => ({
+        tags: categoryTags(series),
+        quality: series.rating ? series.rating / STAR_COUNT : null,
+        popularity: series.ratingCount,
+    });
+    const anilist = () => ({
+        profile: buildProfile(seen, (id) => seedTags.get(id)),
+        factsOf: (candidate) => candidate.anilist,
+        ratedAmong: (candidateRatings) => candidateRatings,
+    });
+    const crunchyroll = () => {
+        const stars = [...catalog.byId.values()].flatMap((series) => facts(series).quality ?? []);
+        return {
+            profile: buildProfile(seen, (id) => categoryTags(catalog.byId.get(id))),
+            factsOf: (_, series) => facts(series),
+            ratedAmong: () => stars,
+        };
+    };
+    return [
+        ...(sources.anilist ? [anilist()] : []),
+        ...(sources.crunchyroll ? [crunchyroll()] : []),
+    ];
+}
+function midrank(rating, ratings) {
+    let below = 0;
+    let ties = 0;
+    for (const other of ratings) {
+        if (other < rating)
+            below += 1;
+        else if (other === rating)
+            ties += 1;
+    }
+    const last = ratings.length - 1;
+    const middleOfTies = meanOr([below, below + ties - 1], 0);
+    return last > 0 ? middleOfTies / last : SCORING.neutralQuality;
+}
+function sourceScorer(lens, known, ranked) {
+    const ratings = lens.ratedAmong(known.flatMap((facts) => facts.quality ?? []));
+    const scale = (quality) => ranked ? midrank(quality, ratings) : quality;
+    const loudest = Math.max(1, ...known.map((facts) => facts.popularity));
+    return (facts) => ({
+        taste: facts?.tags.size
+            ? Math.max(0, cosine(lens.profile, facts.tags))
+            : null,
+        quality: facts?.quality == null ? null : scale(facts.quality),
+        fame: facts ? Math.log1p(facts.popularity) / Math.log1p(loudest) : null,
+    });
+}
+function scoreFresh(input, lenses, pull) {
+    const { seen, watched = new Set(), catalog, candidates } = input;
+    const seenIds = new Set(seen.map((s) => s.id));
+    const fresh = candidates.flatMap((candidate) => {
+        const series = catalog.byId.get(candidate.crId);
+        const hidden = seenIds.has(candidate.crId) || watched.has(candidate.crId);
+        if (!series || hidden)
+            return [];
+        const facts = lenses.map((lens) => lens.factsOf(candidate, series));
+        return [{ candidate, series, facts, raw: sum(candidate.crowd.map(pull)) }];
+    });
+    const low = Math.min(...fresh.map((item) => item.raw));
+    const spread = Math.max(...fresh.map((item) => item.raw)) - low;
+    const scorers = lenses.map((lens, i) => sourceScorer(lens, fresh.flatMap((item) => item.facts[i] ?? []), lenses.length > 1));
+    return fresh
+        .map(({ candidate, series, facts, raw }) => {
+        const scores = scorers.map((score, i) => score(facts[i]));
+        const mean = (part, whenEmpty) => meanOr(scores.flatMap((score) => score[part] ?? []), whenEmpty);
+        const parts = {
+            crowd: spread > 0 ? (raw - low) / spread : 1,
+            taste: mean("taste", 0),
+            quality: mean("quality", SCORING.neutralQuality),
+        };
+        const blend = SCORING.crowd * parts.crowd +
+            SCORING.taste * parts.taste +
+            SCORING.quality * parts.quality;
+        const score = blend - SCORING.popularityPenalty * mean("fame", 0);
+        return { candidate, series, facts, parts, score };
+    })
+        .sort(byDescending((item) => item.score));
+}
+function likeness(a, b) {
+    return meanOr(a.facts.flatMap((facts, i) => {
+        const other = b.facts[i];
+        return facts?.tags.size && other?.tags.size
+            ? [cosine(facts.tags, other.tags)]
+            : [];
+    }), 0);
 }
 function diversify(scored, limit) {
     const pool = scored.slice(0, SCORING.mmrPool);
     const picked = [];
     const marginal = (item) => SCORING.mmrLambda * item.score -
         (1 - SCORING.mmrLambda) *
-            Math.max(0, ...picked.map((p) => cosine(item.candidate.tags, p.candidate.tags)));
+            Math.max(0, ...picked.map((p) => likeness(item, p)));
     while (picked.length < limit && pool.length) {
         const best = pool.reduce((a, b) => (marginal(b) > marginal(a) ? b : a));
         pool.splice(pool.indexOf(best), 1);
@@ -689,37 +576,8 @@ function diversify(scored, limit) {
     }
     return picked;
 }
-function scoreFresh(input, profile, pull) {
-    const { seen, watched = new Set(), catalog, candidates } = input;
-    const seenIds = new Set(seen.map((s) => s.id));
-    const fresh = candidates.flatMap((candidate) => {
-        const series = catalog.byId.get(candidate.crId);
-        const hidden = seenIds.has(candidate.crId) || watched.has(candidate.crId);
-        return series && !hidden
-            ? [{ candidate, series, raw: sum(candidate.crowd.map(pull)) }]
-            : [];
-    });
-    const low = Math.min(...fresh.map((item) => item.raw));
-    const spread = Math.max(...fresh.map((item) => item.raw)) - low;
-    const maxPopularity = Math.max(1, ...fresh.map((item) => item.candidate.popularity));
-    return fresh
-        .map(({ candidate, series, raw }) => {
-        const parts = {
-            crowd: spread > 0 ? (raw - low) / spread : 1,
-            taste: Math.max(0, cosine(profile, candidate.tags)),
-            quality: candidate.quality,
-        };
-        const blend = SCORING.crowd * parts.crowd +
-            SCORING.taste * parts.taste +
-            SCORING.quality * parts.quality;
-        const fame = Math.log1p(candidate.popularity) / Math.log1p(maxPopularity);
-        const score = blend - SCORING.popularityPenalty * fame;
-        return { candidate, series, parts, score };
-    })
-        .sort(byDescending((item) => item.score));
-}
 function recommend(input) {
-    const { seen, catalog, seedTags, limit = SCORING.limit } = input;
+    const { seen, limit = SCORING.limit } = input;
     const seenById = new Map(seen.map((s) => [s.id, s]));
     const seedOf = (seedId) => {
         const seed = seenById.get(seedId);
@@ -727,32 +585,40 @@ function recommend(input) {
             throw new Error(`Seed ${seedId} is not a seen series`);
         return seed;
     };
-    const profile = buildProfile(seen, (id) => seedTags.get(id) ?? categoryTags(catalog.byId.get(id)));
     const pull = (entry) => seedOf(entry.seedId).weight * entry.share;
     const strongest = (entries, count) => entries
         .filter(([, value]) => value > 0)
         .sort(byDescending(([, value]) => value))
         .slice(0, count)
         .map(([name]) => name);
-    const scored = scoreFresh(input, profile, pull);
-    const recommendations = diversify(scored, limit).map(({ candidate, series, parts, score }) => ({
+    const lenses = lensesFor(input);
+    const sharedTags = (facts) => {
+        const tagged = facts.findIndex((known) => known?.tags.size);
+        return [...(facts[tagged]?.tags ?? [])].map(([name, value]) => [
+            name,
+            value * (lenses[tagged]?.profile.get(name) ?? 0),
+        ]);
+    };
+    const scored = scoreFresh(input, lenses, pull);
+    const recommendations = diversify(scored, limit).map(({ candidate, series, facts, parts, score }) => ({
         series,
         score,
         parts,
         reasons: {
             seeds: [...candidate.crowd]
                 .sort(byDescending(pull))
-                .slice(0, SCORING.reasonCount)
-                .map(({ seedId }) => seedOf(seedId).title),
-            tags: strongest([...candidate.tags].map(([name, value]) => [
-                name,
-                value * (profile.get(name) ?? 0),
-            ]), SCORING.reasonCount),
+                .flatMap(({ seedId }) => {
+                const { id, title } = seedOf(seedId);
+                return title ? [{ id, title }] : [];
+            })
+                .slice(0, SCORING.reasonCount),
+            tags: strongest(sharedTags(facts), SCORING.reasonCount),
         },
     }));
+    const profile = lenses.find((lens) => lens.profile.size)?.profile;
     return {
         recommendations,
-        topTags: strongest([...profile], SCORING.profileTagCount),
+        topTags: strongest([...(profile ?? [])], SCORING.profileTagCount),
     };
 }
 
@@ -769,6 +635,7 @@ const STATUS_WEIGHT = {
     dropped: -0.5,
 };
 const FAVORITE_BOOST = 1.5;
+const FOCUS = { share: 2, saidAs: "twice" };
 const STATUS_TESTS = [
     ["planned", (f) => f.episodesWatched === 0 && f.neverWatched],
     [
@@ -842,6 +709,14 @@ function deriveSeen(input) {
         };
     });
 }
+function weightOfOthers(seen, id) {
+    return sum(seen.filter((s) => s.id !== id && s.weight > 0).map((s) => s.weight));
+}
+function focusOn(seen, id) {
+    const others = weightOfOthers(seen, id);
+    const weight = others > 0 ? FOCUS.share * others : 1;
+    return seen.map((s) => (s.id === id ? { ...s, weight } : s));
+}
 function pickSeeds(seen, limit) {
     return seen
         .filter((s) => s.weight > 0)
@@ -855,21 +730,604 @@ function countByStatus(seen) {
     return counts;
 }
 
-// ---- ui ----
-const HOST_ID = "power-crunch-host";
-const CLOSE_EVENT = "power-crunch:close";
-const MODE_TEXT = {
-    anilist: "Engine: AniList crowd recommendations, ranked with your tag profile.",
-    "crunchyroll-only": 'Engine: Crunchyroll only. This page could not reach AniList, so the picks come from Crunchyroll "similar series" lists and categories.',
+// ---- settings ----
+const SETTING_KEYS = {
+    anilist: "powerCrunchPref:useAnilist",
+    crunchyroll: "powerCrunchPref:useCrunchyroll",
+    useHistory: "powerCrunchPref:useHistory",
 };
+const SOURCE_NAMES = ["anilist", "crunchyroll"];
+function readSettings(storage) {
+    const saved = (setting) => storage.getItem(SETTING_KEYS[setting]);
+    return {
+        anilist: saved("anilist") !== "no",
+        crunchyroll: saved("crunchyroll") !== "no",
+        useHistory: saved("useHistory") === "yes",
+    };
+}
+function saveSetting(storage, setting, checked) {
+    storage.setItem(SETTING_KEYS[setting], checked ? "yes" : "no");
+}
+function settingsKey(settings) {
+    const lists = settings.useHistory ? "history" : "watchlist";
+    const sources = SOURCE_NAMES.filter((name) => settings[name]);
+    return `${lists}:${sources.join("+")}`;
+}
+
+// ---- shows ----
+const STATUS_NAMES = {
+    completed: "Completed",
+    watching: "Watching",
+    planned: "Planned",
+    dropped: "Dropped",
+};
+function listShows(seen, catalog) {
+    return seen.flatMap(({ id, title, status, favorite }) => {
+        const series = catalog.byId.get(id);
+        const poster = series?.poster ?? null;
+        const categories = series?.categories ?? [];
+        return title ? [{ id, title, status, favorite, poster, categories }] : [];
+    });
+}
+function standingOf(seen, shows, focus) {
+    const show = shows.find(({ id }) => id === focus?.id);
+    return show
+        ? {
+            show,
+            others: seen.length - 1,
+            alone: weightOfOthers(seen, show.id) === 0,
+        }
+        : null;
+}
+
+// ---- anilist ----
+const CACHE_DAYS = 30;
+const ANILIST_SCALE = 100;
+const SMALLEST_SPLIT = 2;
+const ANILIST = {
+    url: "https://graphql.anilist.co",
+    spacingMs: 300,
+    searchBatch: 10,
+    searchResults: 5,
+    detailBatch: 25,
+    recommendations: 20,
+    tagsKept: 12,
+    retries: 3,
+    minWaitMs: 1000,
+    maxWaitMs: 120000,
+    fallbackWaitMs: 60000,
+    ttlMs: CACHE_DAYS * DAY_MS,
+};
+const LINK_FIELDS = "id title { romaji english } externalLinks { site url }";
+const MEDIA_FIELDS = `${LINK_FIELDS} genres tags { name rank } averageScore popularity`;
+const DETAIL_QUERY = `query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, type: ANIME) { ${MEDIA_FIELDS}
+  recommendations(sort: RATING_DESC, perPage: ${String(ANILIST.recommendations)}) { nodes { rating mediaRecommendation { ${MEDIA_FIELDS} } } } } } }`;
+function searchQuery(count) {
+    const indexes = Array.from({ length: count }, (_, i) => String(i));
+    const variables = indexes.map((i) => `$t${i}: String`).join(", ");
+    const fields = indexes.map((i) => `s${i}: Page(perPage: ${String(ANILIST.searchResults)}) { media(search: $t${i}, type: ANIME) { ${LINK_FIELDS} } }`);
+    return `query (${variables}) { ${fields.join(" ")} }`;
+}
+class RejectedQuery extends Error {
+}
+function crunchyrollLink(externalLinks) {
+    const url = (externalLinks ?? []).find((link) => link.site === "Crunchyroll")?.url;
+    if (!url)
+        return {};
+    try {
+        const parts = new URL(url).pathname.split("/").filter(Boolean);
+        const at = parts.indexOf("series");
+        if (at < 0)
+            return { crSlug: parts.at(-1) };
+        const [crId, crSlug] = parts.slice(at + 1);
+        return { crId, crSlug };
+    }
+    catch {
+        return {};
+    }
+}
+function tagEntries(media) {
+    const ranked = [...(media.tags ?? [])]
+        .sort((a, b) => b.rank - a.rank)
+        .slice(0, ANILIST.tagsKept);
+    return [
+        ...new Map([
+            ...ranked.map((tag) => [
+                tag.name,
+                tag.rank / ANILIST_SCALE,
+            ]),
+            ...(media.genres ?? []).map((name) => [name, 1]),
+        ]),
+    ];
+}
+function trimMedia(media) {
+    return {
+        id: media.id,
+        titles: [media.title?.english, media.title?.romaji].filter((title) => Boolean(title)),
+        tags: tagEntries(media),
+        quality: media.averageScore ? media.averageScore / ANILIST_SCALE : null,
+        popularity: media.popularity ?? 0,
+        ...crunchyrollLink(media.externalLinks),
+    };
+}
+function trimDetail(media) {
+    const recs = (media.recommendations?.nodes ?? []).flatMap((node) => node.mediaRecommendation
+        ? [
+            {
+                rating: node.rating ?? 0,
+                media: trimMedia(node.mediaRecommendation),
+            },
+        ]
+        : []);
+    return { media: trimMedia(media), recs };
+}
+function sameTitle(seed, media) {
+    const wanted = normalizeTitle(seed.title);
+    return (wanted !== "" &&
+        media.titles.some((title) => normalizeTitle(title) === wanted));
+}
+const MATCH_RULES = [
+    (seed, media) => media.crId === seed.id,
+    sameTitle,
+];
+function pickMatch(seed, results) {
+    for (const rule of MATCH_RULES) {
+        const hit = results.find((media) => rule(seed, media));
+        if (hit)
+            return hit;
+    }
+    return null;
+}
+function waitMs(response, now) {
+    const retryAfter = retryAfterMs(response);
+    const untilReset = Number(response.headers.get("X-RateLimit-Reset")) * MS_PER_SECOND - now;
+    const wait = retryAfter || (untilReset > 0 ? untilReset : ANILIST.fallbackWaitMs);
+    return Math.min(ANILIST.maxWaitMs, Math.max(ANILIST.minWaitMs, wait));
+}
+async function post(deps, query, variables) {
+    const { fetch, sleep, progress, now = () => Date.now() } = deps;
+    for (let attempt = 0;; attempt += 1) {
+        await sleep(ANILIST.spacingMs);
+        const response = await fetch(ANILIST.url, {
+            method: "POST",
+            credentials: "omit",
+            signal: deps.signal ?? null,
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({ query, variables }),
+        });
+        deps.signal?.throwIfAborted();
+        if (response.status === TOO_MANY_REQUESTS) {
+            if (attempt >= ANILIST.retries) {
+                throw new Error("AniList rate limit did not clear");
+            }
+            const wait = waitMs(response, now());
+            progress(`Waiting ${String(Math.ceil(wait / MS_PER_SECOND))} s for the AniList rate limit`, null);
+            await sleep(wait);
+            continue;
+        }
+        const body = (await response.json().catch(() => null));
+        if (!response.ok || !body?.data) {
+            throw new RejectedQuery(`AniList answered ${String(response.status)}`);
+        }
+        return body.data;
+    }
+}
+async function halving(batch, run) {
+    try {
+        return await run(batch);
+    }
+    catch (error) {
+        if (!(error instanceof RejectedQuery) || batch.length < SMALLEST_SPLIT) {
+            throw error;
+        }
+        const middle = batch.length >> 1;
+        return [
+            ...(await halving(batch.slice(0, middle), run)),
+            ...(await halving(batch.slice(middle), run)),
+        ];
+    }
+}
+async function inBatches(deps, items, batch) {
+    const results = [];
+    for (let start = 0; start < items.length; start += batch.size) {
+        deps.progress("Asking AniList about your series", Math.ceil((items.length - start) / batch.size));
+        results.push(...(await halving(items.slice(start, start + batch.size), batch.run)));
+    }
+    return results;
+}
+function createAnilist(deps) {
+    const { cache } = deps;
+    const search = async (seeds) => {
+        const variables = Object.fromEntries(seeds.map((seed, i) => [`t${String(i)}`, seed.title]));
+        const data = await post(deps, searchQuery(seeds.length), variables);
+        return seeds.map((seed, i) => ({
+            seed,
+            match: pickMatch(seed, (data[`s${String(i)}`]?.media ?? []).map(trimMedia)),
+        }));
+    };
+    const details = async (ids) => {
+        const data = await post(deps, DETAIL_QUERY, { ids });
+        return (data["Page"]?.media ?? []).map(trimDetail);
+    };
+    return {
+        async lookup(seeds) {
+            const found = new Map();
+            const missing = [];
+            for (const seed of seeds) {
+                const cached = cache.get(`anilist:${seed.id}`, ANILIST.ttlMs);
+                if (cached === undefined)
+                    missing.push(seed);
+                else
+                    found.set(seed.id, cached);
+            }
+            const searched = await inBatches(deps, missing, {
+                size: ANILIST.searchBatch,
+                run: search,
+            });
+            const ids = [
+                ...new Set(searched.flatMap(({ match }) => (match ? [match.id] : []))),
+            ];
+            const detailed = await inBatches(deps, ids, {
+                size: ANILIST.detailBatch,
+                run: details,
+            });
+            const byId = new Map(detailed.map((detail) => [detail.media.id, detail]));
+            for (const { seed, match } of searched) {
+                const value = (match && byId.get(match.id)) ?? null;
+                cache.set(`anilist:${seed.id}`, value);
+                found.set(seed.id, value);
+            }
+            return found;
+        },
+    };
+}
+
+// ---- source-reads ----
+const SIMILAR_WORKERS = 3;
+const SEED_LIMIT = { anilist: 150, similar: 30 };
+const ANILIST_ROUND = 25;
+async function similarShares(lists, seeds, progress) {
+    const similar = new Map();
+    const ids = seeds.slice(0, SEED_LIMIT.similar).map(({ id }) => id);
+    const pending = ids.values();
+    let remaining = ids.length;
+    const step = "Reading similar series from Crunchyroll";
+    progress(step, remaining);
+    const worker = async () => {
+        for (const id of pending) {
+            similar.set(id, await lists.crunchyroll.similar(id));
+            remaining -= 1;
+            if (remaining)
+                progress(step, remaining);
+        }
+    };
+    await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
+    return sharesFromSimilar(similar, lists.catalog);
+}
+function anilistRounds(deps, seeds, lookups) {
+    const anilist = createAnilist(deps);
+    const rounds = [];
+    for (let i = 0; i < seeds.length; i += ANILIST_ROUND) {
+        rounds.push(seeds.slice(i, i + ANILIST_ROUND));
+    }
+    const lookUp = async (round) => {
+        try {
+            for (const [seedId, lookup] of await anilist.lookup(round)) {
+                lookups.set(seedId, lookup);
+            }
+            return true;
+        }
+        catch (error) {
+            if (deps.signal?.aborted)
+                throw error;
+            return false;
+        }
+    };
+    return { rounds, lookUp };
+}
+async function readSources(run, lists, onAnswer) {
+    const { settings } = run;
+    const answers = { lookups: new Map() };
+    const report = () => {
+        run.deps.signal?.throwIfAborted();
+        onAnswer(answers);
+    };
+    const reading = async (read) => {
+        const progress = run.ui.progressLine();
+        try {
+            await read({ ...run.deps, progress });
+        }
+        finally {
+            progress(null);
+        }
+    };
+    const readAnilist = async (deps) => {
+        const anilist = anilistRounds(deps, lists.seeds, answers.lookups);
+        const [first = [], ...later] = anilist.rounds;
+        answers.reached = await anilist.lookUp(first);
+        report();
+        for (const round of answers.reached ? later : []) {
+            if (!(await anilist.lookUp(round)))
+                break;
+            report();
+        }
+    };
+    const readSimilar = async ({ progress }) => {
+        answers.similar = await similarShares(lists, lists.seeds, progress);
+        report();
+    };
+    await Promise.all([
+        settings.anilist && reading(readAnilist),
+        settings.crunchyroll && reading(readSimilar),
+    ]);
+    return answers;
+}
+
+// ---- card ----
 const STARS = "★★★★★";
 const PERCENT = 100;
-const STATUS_LABELS = [
-    ["completed", "Completed"],
-    ["watching", "Watching"],
-    ["planned", "Planned"],
-    ["dropped", "Dropped"],
+const percent = (fraction) => Math.round(Math.min(1, Math.max(0, fraction)) * PERCENT);
+function posterBox(h, source) {
+    return source
+        ? h("img", { className: "poster", src: source, alt: "", loading: "lazy" })
+        : h("div", { className: "poster" });
+}
+function stars(h, rating) {
+    const lit = h("span", { className: "lit", textContent: STARS });
+    lit.style.width = `${String((Math.min(rating, STAR_COUNT) / STAR_COUNT) * PERCENT)}%`;
+    return h("p", { className: "rating", title: "Crunchyroll star rating" }, [
+        h("span", { className: "stars", textContent: STARS }, [lit]),
+        h("span", { className: "rating-value", textContent: rating.toFixed(1) }),
+    ]);
+}
+function reasonLines(h, reasons) {
+    const names = reasons.seeds.flatMap(({ id, title }, i) => {
+        const name = h("span", { className: "seed", textContent: title });
+        name.dataset["id"] = id;
+        return [...(i ? [", "] : []), name];
+    });
+    return [
+        ...(names.length ? [["Because you watched ", ...names]] : []),
+        ...(reasons.tags.length ? [[`Tags: ${reasons.tags.join(", ")}`]] : []),
+    ].map((line) => h("p", { className: "reason" }, line));
+}
+const counted = (count, noun) => `${String(count)} ${noun}${count === 1 ? "" : "s"}`;
+function card(h, recommendation) {
+    const { series, score, parts, reasons } = recommendation;
+    const fill = h("div", { className: "fill" });
+    fill.style.width = `${String(percent(score))}%`;
+    const meta = [
+        series.year,
+        series.episodeCount && counted(series.episodeCount, "episode"),
+    ]
+        .filter(Boolean)
+        .join(" · ");
+    const scoreTitle = `Crowd ${String(percent(parts.crowd))}, taste ${String(percent(parts.taste))}, quality ${String(percent(parts.quality))}`;
+    return h("article", { className: "card" }, [
+        posterBox(h, series.poster),
+        h("div", { className: "body" }, [
+            h("a", {
+                className: "title",
+                href: `/series/${encodeURIComponent(series.id)}/${encodeURIComponent(series.slug)}`,
+                target: "_blank",
+                rel: "noopener",
+                title: series.description,
+                textContent: series.title,
+            }),
+            h("p", { className: "meta", textContent: meta }),
+            ...(series.rating ? [stars(h, series.rating)] : []),
+            h("div", { className: "score", title: scoreTitle }, [
+                h("div", { className: "bar" }, [fill]),
+                h("span", { textContent: String(percent(score)) }),
+            ]),
+            ...reasonLines(h, reasons),
+        ]),
+    ]);
+}
+
+// ---- banner ----
+const CATEGORY_COUNT = 3;
+function swayOf(standing) {
+    if (standing.alone)
+        return "It is the only show that shapes these picks.";
+    const others = standing.others === 1
+        ? "your other show"
+        : `your other ${String(standing.others)} shows together`;
+    return `It counts ${FOCUS.saidAs} as much as ${others}.`;
+}
+function bannerParts(h, show, standing) {
+    const facts = [
+        STATUS_NAMES[show.status],
+        show.favorite && "Favorite",
+        show.categories.slice(0, CATEGORY_COUNT).join(", "),
+    ].filter(Boolean);
+    return [
+        posterBox(h, show.poster),
+        h("div", {}, [
+            h("p", { className: "more", textContent: `More like ${show.title}` }),
+            h("p", { textContent: facts.join(" · ") }),
+            ...(standing ? [h("p", { textContent: swayOf(standing) })] : []),
+        ]),
+    ];
+}
+
+// ---- dom ----
+function builder(doc) {
+    return (tag, props = {}, children = []) => {
+        const element = Object.assign(doc.createElement(tag), props);
+        element.append(...children);
+        return element;
+    };
+}
+
+// ---- picker ----
+const ALL_SHOWS = "All my shows";
+const INPUT_ID = "pc-from";
+const LIST_ID = "pc-shows";
+const ROLE = "role";
+const EXPANDED = "aria-expanded";
+const MARKED = "aria-activedescendant";
+const STEPS = { ArrowDown: 1, ArrowUp: -1 };
+const GROUP_NAMES = { favorite: "Favorites", ...STATUS_NAMES };
+const GROUP_ORDER = [
+    "favorite",
+    "watching",
+    "completed",
+    "planned",
+    "dropped",
 ];
+function groupsFor(shows, query) {
+    const needle = query.trim().toLowerCase();
+    const hits = shows
+        .filter((show) => show.title.toLowerCase().includes(needle))
+        .sort((a, b) => a.title.localeCompare(b.title));
+    return GROUP_ORDER.map((group) => [
+        GROUP_NAMES[group],
+        hits.filter((show) => (show.favorite ? "favorite" : show.status) === group),
+    ]).filter(([, listed]) => listed.length);
+}
+function listContent(h, groups, option) {
+    return [
+        option(null),
+        ...groups.map(([name, listed]) => {
+            const heading = h("div", { className: "heading", textContent: name });
+            const group = h("div", {}, [heading, ...listed.map(option)]);
+            heading.setAttribute("aria-hidden", "true");
+            group.setAttribute(ROLE, "group");
+            group.setAttribute("aria-label", name);
+            return group;
+        }),
+        ...(groups.length
+            ? []
+            : [h("div", { className: "none", textContent: "No show matches." })]),
+    ];
+}
+function pickerParts(h) {
+    const input = h("input", {
+        id: INPUT_ID,
+        type: "text",
+        autocomplete: "off",
+        disabled: true,
+    });
+    const list = h("div", { id: LIST_ID, className: "list", hidden: true });
+    input.setAttribute(ROLE, "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-controls", LIST_ID);
+    input.setAttribute(EXPANDED, "false");
+    list.setAttribute(ROLE, "listbox");
+    list.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+    });
+    const element = h("span", { className: "picker" }, [
+        h("label", {
+            className: "label",
+            htmlFor: INPUT_ID,
+            textContent: "Recommend from",
+        }),
+        h("span", { className: "combo" }, [input, list]),
+    ]);
+    return { input, list, element };
+}
+function showMark(input, entries, marked) {
+    input.removeAttribute(MARKED);
+    entries.forEach(({ node }, i) => {
+        node.setAttribute("aria-selected", String(i === marked));
+        if (i !== marked)
+            return;
+        input.setAttribute(MARKED, node.id);
+        node.scrollIntoView({ block: "nearest" });
+    });
+}
+function listenTo(input, actions) {
+    input.addEventListener("focus", () => {
+        input.select();
+        actions.open("");
+    });
+    input.addEventListener("input", () => {
+        actions.open(input.value);
+    });
+    input.addEventListener("blur", actions.close);
+    input.addEventListener("keydown", (event) => {
+        const step = STEPS[event.key];
+        if (event.key === "Escape") {
+            event.stopPropagation();
+            actions.close();
+            input.blur();
+        }
+        else if (step) {
+            event.preventDefault();
+            actions.move(step);
+        }
+        else if (event.key === "Enter") {
+            actions.pickMarked();
+        }
+    });
+}
+function createPicker(h, onPick) {
+    const { input, list, element } = pickerParts(h);
+    let choice = null;
+    let shows = [];
+    let entries = [];
+    let marked = -1;
+    const nameOf = (focus) => focus?.title ?? ALL_SHOWS;
+    const mark = (index) => {
+        marked = index;
+        showMark(input, entries, marked);
+    };
+    const close = () => {
+        list.hidden = true;
+        input.setAttribute(EXPANDED, "false");
+        input.removeAttribute(MARKED);
+        input.value = nameOf(choice);
+    };
+    const pick = (focus) => {
+        close();
+        input.blur();
+        onPick(focus);
+    };
+    const option = (focus) => {
+        const id = `${LIST_ID}-${String(entries.length)}`;
+        const node = h("div", { id, textContent: nameOf(focus) });
+        node.setAttribute(ROLE, "option");
+        node.addEventListener("click", () => {
+            pick(focus);
+        });
+        entries.push({ node, focus });
+        return node;
+    };
+    const open = (query) => {
+        entries = [];
+        list.replaceChildren(...listContent(h, groupsFor(shows, query), option));
+        list.hidden = false;
+        input.setAttribute(EXPANDED, "true");
+        const firstMatch = entries.length > 1 ? 1 : -1;
+        const current = entries.findIndex(({ focus }) => focus?.id === choice?.id);
+        mark(query.trim() ? firstMatch : current);
+    };
+    const move = (step) => {
+        mark(Math.max(0, Math.min(marked + step, entries.length - 1)));
+    };
+    const pickMarked = () => {
+        const entry = entries[marked];
+        if (entry)
+            pick(entry.focus);
+    };
+    listenTo(input, { open, close, move, pickMarked });
+    return {
+        element,
+        set(next, listed) {
+            choice = next;
+            shows = listed ?? shows;
+            input.disabled = !shows.length;
+            close();
+        },
+    };
+}
+
+// ---- styles ----
 const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; }
@@ -889,13 +1347,42 @@ a { color: #ff9a57; }
 .rating { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; color: #dadada; }
 .stars { position: relative; display: inline-block; color: #3a3a42; letter-spacing: 1px; }
 .stars .lit { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; color: #ffb400; }
+.settings {
+  display: flex; align-items: center; gap: 10px 22px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px;
+  background: #141519; border-radius: 6px;
+}
+.group, .picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.label { color: #a0a0a0; }
+.combo { position: relative; }
+.combo input {
+  font: inherit; color: #f1f1f1; background: #23252b; border: 1px solid #4a4e58; border-radius: 4px;
+  padding: 7px 10px; width: 250px;
+}
+.combo input:focus { border-color: #ff640a; outline: none; }
+.combo input:disabled { color: #a0a0a0; }
+.list {
+  position: absolute; left: 0; top: 100%; z-index: 1; width: 272px; max-height: 300px; overflow-y: auto;
+  margin-top: 4px; padding: 4px 0; background: #23252b; border: 1px solid #4a4e58; border-radius: 4px;
+  box-shadow: 0 6px 18px #000a;
+}
+[role=option] { padding: 6px 10px; cursor: pointer; }
+[aria-selected=true] { background: #3a3d46; }
+.heading { padding: 8px 10px 2px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: #a0a0a0; }
+.none { padding: 6px 10px; color: #a0a0a0; }
 .toggle { display: flex; align-items: center; gap: 6px; color: #a0a0a0; cursor: pointer; }
-.mode, .progress, .notice, .summary { margin: 0 0 10px; }
-.mode { color: #a0a0a0; }
-.mode[data-mode="crunchyroll-only"] { color: #ffd166; }
-.progress { color: #2abdbb; }
+.status, .progress, .notice, .summary { margin: 0 0 10px; }
+.status { color: #ffd166; }
+.progress { color: #2abdbb; white-space: pre-line; }
 .notice { font-size: 16px; padding: 16px; background: #141519; border-left: 3px solid #ff640a; }
 .summary { color: #dadada; }
+.banner {
+  display: flex; align-items: center; gap: 14px; margin: 0 0 10px; padding: 12px;
+  background: #141519; border-left: 3px solid #ff640a; border-radius: 6px;
+}
+.banner .poster { flex-basis: 56px; width: 56px; height: 84px; }
+.banner p { margin: 2px 0 0; color: #a0a0a0; font-size: 12.5px; }
+.banner .more { margin: 0; font-size: 18px; font-weight: 700; color: #ffffff; }
+.banner button { margin-left: auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 20px; }
 .card { display: flex; gap: 12px; padding: 12px; background: #141519; border-radius: 6px; min-width: 0; }
 .poster { flex: 0 0 96px; width: 96px; height: 144px; object-fit: cover; border-radius: 4px; background: #23252b; }
@@ -904,76 +1391,107 @@ a { color: #ff9a57; }
 .title:hover, .title:focus-visible { color: #ff640a; }
 .meta, .reason { margin: 4px 0 0; color: #a0a0a0; font-size: 12.5px; }
 .reason { color: #dadada; }
+[role=button] { color: #ff9a57; text-decoration: underline; cursor: pointer; }
+[role=button]:focus-visible { outline: 2px solid #ff640a; }
 .score { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #a0a0a0; }
 .bar { flex: 1; height: 6px; background: #23252b; border-radius: 3px; overflow: hidden; }
 .fill { height: 100%; background: #ff640a; }
 [hidden] { display: none; }
 `;
-const percent = (fraction) => Math.round(Math.min(1, Math.max(0, fraction)) * PERCENT);
+
+// ---- ui ----
+const HOST_ID = "power-crunch-host";
+const CLOSE_EVENT = "power-crunch:close";
+const SUMMARY_ORDER = ["completed", "watching", "planned", "dropped"];
 const show = (element, text) => {
     Object.assign(element, { textContent: text, hidden: !text });
 };
-function builder(doc) {
-    return (tag, props = {}, children = []) => {
-        const element = Object.assign(doc.createElement(tag), props);
-        element.append(...children);
-        return element;
+function settingsRow(h, options, picker) {
+    const toggle = (setting, text) => {
+        const box = h("input", {
+            type: "checkbox",
+            checked: options.settings[setting],
+        });
+        box.addEventListener("change", () => {
+            options.onToggle(setting, box.checked);
+        });
+        return h("label", { className: "toggle" }, [box, text]);
+    };
+    return h("div", { className: "settings" }, [
+        picker.element,
+        h("span", { className: "group", role: "group", ariaLabel: "Sources" }, [
+            h("span", {
+                className: "label",
+                ariaHidden: "true",
+                textContent: "Sources",
+            }),
+            toggle("anilist", "AniList"),
+            toggle("crunchyroll", "Crunchyroll"),
+        ]),
+        toggle("useHistory", "Use watch history for recommendations"),
+    ]);
+}
+function summaryText(summary) {
+    const { counts, topTags } = summary;
+    const statusText = SUMMARY_ORDER.filter((status) => counts[status]).map((status) => `${STATUS_NAMES[status]} ${String(counts[status])}`);
+    const tagText = topTags.length
+        ? `. Your top tags: ${topTags.join(", ")}.`
+        : "";
+    return `${statusText.join(" · ")}${tagText}`;
+}
+function createFocusView(h, options) {
+    let current = options.focus;
+    let known = new Map();
+    const select = (next) => {
+        if (next?.id !== current?.id)
+            options.onFocus(next);
+    };
+    const picker = createPicker(h, select);
+    const banner = h("div", { className: "banner" });
+    const back = h("button", {
+        type: "button",
+        textContent: "Back to all shows",
+    });
+    back.addEventListener("click", () => {
+        select(null);
+    });
+    const draw = (standing, shows) => {
+        picker.set(current, shows);
+        banner.hidden = !current;
+        banner.replaceChildren(...(current ? [...bannerParts(h, current, standing), back] : []));
+    };
+    draw(null);
+    return {
+        picker,
+        banner,
+        focused: () => current !== null,
+        setShows(shows, standing) {
+            known = new Map(shows.map((listed) => [listed.id, listed]));
+            current = standing?.show ?? null;
+            draw(standing, shows);
+        },
+        armSeeds(grid) {
+            for (const seed of grid.querySelectorAll(".seed")) {
+                const listed = known.get(seed.dataset["id"]);
+                if (!listed)
+                    continue;
+                seed.setAttribute("role", "button");
+                seed.tabIndex = 0;
+                seed.onclick = () => {
+                    select(listed);
+                };
+                seed.onkeydown = (event) => {
+                    if (event.key !== "Enter" && event.key !== " ")
+                        return;
+                    event.preventDefault();
+                    select(listed);
+                };
+            }
+        },
     };
 }
-function stars(h, rating) {
-    const lit = h("span", { className: "lit", textContent: STARS });
-    lit.style.width = `${String((Math.min(rating, STAR_COUNT) / STAR_COUNT) * PERCENT)}%`;
-    return h("p", { className: "rating", title: "Crunchyroll star rating" }, [
-        h("span", { className: "stars", textContent: STARS }, [lit]),
-        h("span", { className: "rating-value", textContent: rating.toFixed(1) }),
-    ]);
-}
-function card(h, recommendation) {
-    const { series, score, parts, reasons } = recommendation;
-    const poster = series.poster
-        ? h("img", {
-            className: "poster",
-            src: series.poster,
-            alt: "",
-            loading: "lazy",
-        })
-        : h("div", { className: "poster" });
-    const fill = h("div", { className: "fill" });
-    fill.style.width = `${String(percent(score))}%`;
-    const meta = [
-        series.year,
-        series.episodeCount && `${String(series.episodeCount)} episodes`,
-    ]
-        .filter(Boolean)
-        .join(" · ");
-    const reasonLines = [
-        reasons.seeds.length && `Because you watched ${reasons.seeds.join(", ")}`,
-        reasons.tags.length && `Tags: ${reasons.tags.join(", ")}`,
-    ].filter((line) => typeof line === "string");
-    const scoreTitle = `Crowd ${String(percent(parts.crowd))}, taste ${String(percent(parts.taste))}, quality ${String(percent(parts.quality))}`;
-    return h("article", { className: "card" }, [
-        poster,
-        h("div", { className: "body" }, [
-            h("a", {
-                className: "title",
-                href: `/series/${encodeURIComponent(series.id)}/${encodeURIComponent(series.slug)}`,
-                target: "_blank",
-                rel: "noopener",
-                title: series.description,
-                textContent: series.title,
-            }),
-            h("p", { className: "meta", textContent: meta }),
-            ...(series.rating ? [stars(h, series.rating)] : []),
-            h("div", { className: "score", title: scoreTitle }, [
-                h("div", { className: "bar" }, [fill]),
-                h("span", { textContent: String(percent(score)) }),
-            ]),
-            ...reasonLines.map((textContent) => h("p", { className: "reason", textContent })),
-        ]),
-    ]);
-}
-function buildParts(h, useHistory) {
-    const mode = h("p", { className: "mode", hidden: true });
+function buildParts(h, settings, banner) {
+    const status = h("p", { className: "status", hidden: true });
     const progress = h("p", { className: "progress", hidden: true });
     const notice = h("p", { className: "notice", hidden: true });
     const summary = h("p", { className: "summary", hidden: true });
@@ -983,26 +1501,22 @@ function buildParts(h, useHistory) {
         textContent: "Refresh data",
     });
     const closeButton = h("button", { type: "button", textContent: "Close" });
-    const historyBox = h("input", { type: "checkbox", checked: useHistory });
-    const historyToggle = h("label", { className: "toggle" }, [
-        historyBox,
-        "Use watch history for recommendations",
-    ]);
     const overlay = h("div", { className: "overlay" }, [
         h("header", {}, [
             h("h1", { textContent: "Power Crunch" }),
-            historyToggle,
             refreshButton,
             closeButton,
         ]),
-        mode,
+        settings,
+        status,
         progress,
         notice,
+        banner,
         summary,
         grid,
     ]);
     return {
-        mode,
+        status,
         progress,
         notice,
         summary,
@@ -1010,7 +1524,6 @@ function buildParts(h, useHistory) {
         overlay,
         refreshButton,
         closeButton,
-        historyBox,
     };
 }
 function createHost(page, h, overlay) {
@@ -1022,10 +1535,33 @@ function createHost(page, h, overlay) {
     shadow.append(overlay);
     return host;
 }
+function createProgress(draw) {
+    const lines = [];
+    const redraw = () => {
+        draw(lines.flatMap(({ text }) => text ?? []).join("\n"));
+    };
+    return {
+        progressLine() {
+            const line = {};
+            lines.push(line);
+            return (step, remaining) => {
+                const count = remaining == null ? "" : ` ${counted(remaining, "request")} left`;
+                line.text = step && `${step}…${count}`;
+                redraw();
+            };
+        },
+        clearProgress() {
+            lines.length = 0;
+            redraw();
+        },
+    };
+}
 function createOverlay(page, options) {
     const doc = page.document;
     const h = builder(doc);
-    const parts = buildParts(h, options.useHistory);
+    const focus = createFocusView(h, options);
+    const settings = settingsRow(h, options, focus.picker);
+    const parts = buildParts(h, settings, focus.banner);
     const host = createHost(page, h, parts.overlay);
     const onKey = (event) => {
         if (event.key === "Escape")
@@ -1037,32 +1573,28 @@ function createOverlay(page, options) {
         options.onClose();
     };
     parts.refreshButton.addEventListener("click", options.onRefresh);
-    parts.historyBox.addEventListener("change", () => {
-        options.onToggleHistory(parts.historyBox.checked);
-    });
     parts.closeButton.addEventListener("click", close);
     host.addEventListener(CLOSE_EVENT, close);
     doc.addEventListener("keydown", onKey);
     doc.body.append(host);
     return {
         close,
-        setProgress(step, remaining) {
-            const count = remaining == null ? "" : ` ${String(remaining)} requests left`;
-            show(parts.progress, step && `${step}…${count}`);
+        ...createProgress((text) => {
+            show(parts.progress, text);
+        }),
+        setStatus(text) {
+            show(parts.status, text);
         },
-        setMode(name) {
-            show(parts.mode, MODE_TEXT[name]);
-            parts.mode.dataset["mode"] = name;
-        },
-        setSummary({ counts, topTags }) {
-            const statusText = STATUS_LABELS.filter(([status]) => counts[status]).map(([status, label]) => `${label} ${String(counts[status])}`);
-            const tagText = topTags.length
-                ? `. Your top tags: ${topTags.join(", ")}.`
-                : "";
-            show(parts.summary, `${statusText.join(" · ")}${tagText}`);
+        setSummary(summary) {
+            show(parts.summary, focus.focused() ? null : summaryText(summary));
         },
         setRecommendations(recommendations) {
             parts.grid.replaceChildren(...recommendations.map((recommendation) => card(h, recommendation)));
+            focus.armSeeds(parts.grid);
+        },
+        setShows(shows, standing) {
+            focus.setShows(shows, standing);
+            focus.armSeeds(parts.grid);
         },
         showNotice(text, link) {
             show(parts.notice, text);
@@ -1075,30 +1607,30 @@ function createOverlay(page, options) {
 
 // ---- main ----
 const CRUNCHYROLL_HOST = /(^|\.)crunchyroll\.com$/;
-const SIMILAR_WORKERS = 3;
-const SEED_LIMIT = { anilist: 150, similar: 30 };
-const ANILIST_ROUND = 30;
-const HISTORY_PREF = "powerCrunchPref:useHistory";
 const LAST_RESULT_DAYS = 30;
 const LAST_RESULT_TTL_MS = LAST_RESULT_DAYS * DAY_MS;
+const NO_SHARES = new Map();
 const messageOf = (error) => error instanceof Error ? error.message : String(error);
 const NOTICES = {
     wrongSite: "Power Crunch reads your Crunchyroll lists, so it only runs on crunchyroll.com.",
     loggedOut: "Crunchyroll did not accept your session. Log in to Crunchyroll, then click the bookmark again.",
+    noSource: "Turn on AniList, Crunchyroll, or both to get recommendations.",
     empty: "Your watchlist is empty, so there is nothing to base recommendations on yet.",
     historyFailed: (error) => `Watch history was not readable, so watched series are not hidden. ${messageOf(error)}`,
     noPicks: "No recommendations were found for your lists.",
+    anilistDown: "This page could not reach AniList, so there are no recommendations. Turn on Crunchyroll to get recommendations without AniList.",
+    crunchyrollOnly: "This page could not reach AniList, so the picks come from Crunchyroll only.",
     failed: (error) => `Power Crunch stopped: ${messageOf(error)}`,
 };
 class Closed extends Error {
 }
-function showLast(ui, cache, useHistory) {
-    const lastKey = `lastResult:${useHistory ? "history" : "watchlist"}`;
-    const show = (result) => {
-        ui.setMode(result.mode);
-        ui.setSummary(result);
-        ui.setRecommendations(result.recommendations);
-    };
+const shower = (ui) => (result) => {
+    ui.setStatus(result.anilistDown ? NOTICES.crunchyrollOnly : null);
+    ui.setSummary(result);
+    ui.setRecommendations(result.recommendations);
+};
+function showLast(show, cache, settings) {
+    const lastKey = `lastResult:${settingsKey(settings)}`;
     const last = cache.get(lastKey, LAST_RESULT_TTL_MS);
     if (last)
         show(last);
@@ -1107,87 +1639,50 @@ function showLast(ui, cache, useHistory) {
         cache.set(lastKey, result);
     };
 }
-async function fromSimilar(run, lists, seeds) {
-    const similarSeeds = seeds.slice(0, SEED_LIMIT.similar);
-    const similar = new Map(similarSeeds.map(({ id }) => [id, []]));
-    const pending = similar.keys();
-    let remaining = similar.size;
-    const step = "Reading similar series from Crunchyroll";
-    run.ui.setProgress(step, remaining);
-    const worker = async () => {
-        for (const id of pending) {
-            similar.set(id, await lists.crunchyroll.similar(id));
-            remaining -= 1;
-            if (remaining)
-                run.ui.setProgress(step, remaining);
-        }
-    };
-    await Promise.all(Array.from({ length: SIMILAR_WORKERS }, worker));
-    return candidatesFromSimilar(similar, lists.catalog);
-}
 async function rank(run, lists) {
-    const { ui, deps } = run;
+    const { ui, settings } = run;
     const { seen, watched, catalog } = lists;
-    const anilist = createAnilist(deps);
+    const counts = countByStatus(seen);
     const seeds = pickSeeds(seen, SEED_LIMIT.anilist);
-    const rounds = [];
-    for (let i = 0; i < seeds.length; i += ANILIST_ROUND) {
-        rounds.push(seeds.slice(i, i + ANILIST_ROUND));
-    }
-    const lookups = new Map();
-    const lookUp = async (round) => {
-        try {
-            for (const [seedId, lookup] of await anilist.lookup(round)) {
-                lookups.set(seedId, lookup);
-            }
-            return true;
-        }
-        catch (error) {
-            if (error instanceof Closed)
-                throw error;
-            return false;
-        }
-    };
-    const mode = (await lookUp(rounds[0] ?? [])) ? "anilist" : "crunchyroll-only";
-    ui.setMode(mode);
-    const render = (source) => {
+    const seedIds = seeds.map(({ id }) => id);
+    let shown = 0;
+    const show = ({ lookups, reached, similar }) => {
+        if (!reached && !similar)
+            return;
+        const { shares, facts, seedTags } = sharesFromAnilist(lookups, catalog);
         const { recommendations, topTags } = recommend({
             seen,
             watched,
             catalog,
-            ...source,
+            seedTags,
+            sources: { anilist: Boolean(reached), crunchyroll: Boolean(similar) },
+            candidates: mergeShares(seedIds, [shares, similar ?? NO_SHARES], facts),
         });
-        run.publish({
-            mode,
-            counts: countByStatus(seen),
-            topTags,
-            recommendations,
-        });
-        return recommendations.length;
+        const anilistDown = reached === false;
+        run.publish({ anilistDown, counts, topTags, recommendations });
+        shown = recommendations.length;
     };
-    const fromAnilist = async () => {
-        for (const round of rounds.slice(1)) {
-            render(candidatesFromAnilist(lookups, catalog));
-            if (!(await lookUp(round)))
-                break;
-        }
-        return candidatesFromAnilist(lookups, catalog);
-    };
-    const source = await (mode === "anilist"
-        ? fromAnilist()
-        : fromSimilar(run, lists, seeds));
-    if (!render(source))
+    const { reached } = await readSources(run, { ...lists, seeds }, show);
+    if (reached === false && !settings.crunchyroll) {
+        ui.setSummary({ counts, topTags: [] });
+        ui.setRecommendations([]);
+        ui.showNotice(NOTICES.anilistDown);
+    }
+    else if (!shown) {
         ui.showNotice(NOTICES.noPicks);
+    }
 }
 async function load(run) {
-    const { win, ui, deps, useHistory } = run;
+    const { win, ui, deps, settings } = run;
+    const progress = ui.progressLine();
     const crunchyroll = createCrunchyroll({
         ...deps,
+        progress,
         clientId: win.__APP_CONFIG__?.cxApiParams?.accountAuthClientId,
         deviceId: /(?:^|; )device_id=([^;]+)/.exec(win.document.cookie)?.[1] ??
             win.crypto.randomUUID(),
     });
-    ui.setProgress("Signing in with your Crunchyroll session", null);
+    progress("Signing in with your Crunchyroll session");
     await crunchyroll.login();
     const [watchlist, history, series] = await Promise.all([
         crunchyroll.watchlist(),
@@ -1199,18 +1694,25 @@ async function load(run) {
         }),
         crunchyroll.catalog(),
     ]);
+    progress(null);
     const watched = new Set(history.map((row) => row.seriesId));
     const catalog = indexCatalog(series);
-    const seen = deriveSeen({
-        history: useHistory ? history : [],
+    const listed = deriveSeen({
+        history: settings.useHistory ? history : [],
         watchlist,
         catalog,
         now: Date.now(),
     });
-    if (!seen.length) {
+    const shows = listShows(listed, catalog);
+    const standing = standingOf(listed, shows, run.focus);
+    if (!standing)
+        run.unfocus();
+    ui.setShows(shows, standing);
+    if (!listed.length) {
         ui.showNotice(NOTICES.empty);
         return;
     }
+    const seen = standing ? focusOn(listed, standing.show.id) : listed;
     await rank(run, { crunchyroll, seen, watched, catalog });
 }
 function sleeper(win, signal) {
@@ -1223,7 +1725,29 @@ function sleeper(win, signal) {
         }, ms);
     });
 }
-function start(win) {
+function launch(run, cache, controller) {
+    const { win, ui, settings } = run;
+    const show = shower(ui);
+    const publish = run.focus ? show : showLast(show, cache, settings);
+    const { signal } = controller;
+    const deps = {
+        fetch: win.fetch.bind(win),
+        signal,
+        sleep: sleeper(win, signal),
+        cache,
+    };
+    void load({ ...run, deps, publish })
+        .catch((error) => {
+        if (signal.aborted)
+            return;
+        controller.abort(new Closed());
+        ui.showNotice(error instanceof NotLoggedIn
+            ? NOTICES.loggedOut
+            : NOTICES.failed(error));
+    })
+        .finally(ui.clearProgress);
+}
+function start(win, selected = null) {
     const open = win.document.getElementById(HOST_ID);
     if (open) {
         open.dispatchEvent(new win.Event(CLOSE_EVENT));
@@ -1233,15 +1757,21 @@ function start(win) {
         ? new AbortController()
         : null;
     const cache = createCache(win.localStorage);
+    let focus = selected;
     const restart = () => {
         ui.close();
-        start(win);
+        start(win, focus);
     };
-    const useHistory = win.localStorage.getItem(HISTORY_PREF) === "yes";
+    const settings = readSettings(win.localStorage);
     const ui = createOverlay(win, {
-        useHistory,
-        onToggleHistory: (checked) => {
-            win.localStorage.setItem(HISTORY_PREF, checked ? "yes" : "no");
+        settings,
+        focus,
+        onFocus: (next) => {
+            focus = next;
+            restart();
+        },
+        onToggle: (setting, checked) => {
+            saveSetting(win.localStorage, setting, checked);
             restart();
         },
         onClose: () => {
@@ -1257,29 +1787,16 @@ function start(win) {
             href: "https://www.crunchyroll.com/",
             label: "Open Crunchyroll",
         });
-        return;
     }
-    const publish = showLast(ui, cache, useHistory);
-    const { signal } = controller;
-    const deps = {
-        fetch: win.fetch.bind(win),
-        signal,
-        sleep: sleeper(win, signal),
-        cache,
-        progress: ui.setProgress,
-    };
-    void load({ win, ui, deps, useHistory, publish })
-        .catch((error) => {
-        if (signal.aborted)
-            return;
-        controller.abort(new Closed());
-        ui.showNotice(error instanceof NotLoggedIn
-            ? NOTICES.loggedOut
-            : NOTICES.failed(error));
-    })
-        .finally(() => {
-        ui.setProgress(null);
-    });
+    else if (settings.anilist || settings.crunchyroll) {
+        const unfocus = () => {
+            focus = null;
+        };
+        launch({ win, ui, settings, focus, unfocus }, cache, controller);
+    }
+    else {
+        ui.showNotice(NOTICES.noSource);
+    }
 }
 
 // ---- index ----

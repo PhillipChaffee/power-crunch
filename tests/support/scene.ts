@@ -12,7 +12,16 @@ import { createPage, dashboard, type PageOptions } from "./page";
 
 type Fetch = PageWindow["fetch"];
 
-export const HISTORY_PREF = "powerCrunchPref:useHistory";
+export const PREFS = {
+  anilist: "powerCrunchPref:useAnilist",
+  crunchyroll: "powerCrunchPref:useCrunchyroll",
+  useHistory: "powerCrunchPref:useHistory",
+};
+export const LABELS = {
+  anilist: "AniList",
+  crunchyroll: "Crunchyroll",
+  useHistory: "Use watch history for recommendations",
+};
 
 /** What a test decides about the page, the account, and the services. */
 export interface Scenario extends PageOptions {
@@ -22,6 +31,8 @@ export interface Scenario extends PageOptions {
   wrapFetch?: (fetch: Fetch) => Fetch;
   /** Turns on "Use watch history for recommendations" before the first run. */
   useHistory?: boolean;
+  /** The sources to turn off before the first run. Both are on by default. */
+  off?: ("anilist" | "crunchyroll")[];
 }
 
 /**
@@ -39,7 +50,10 @@ export function scene(scenario: Scenario = {}): {
   const { fixtures = loadFixtures(), wrapFetch = (f: Fetch) => f } = scenario;
   const backend = createFakeBackend(fixtures, scenario.backendOptions);
   const page = createPage({ ...scenario, fetch: wrapFetch(backend.fetch) });
-  if (scenario.useHistory) page.localStorage.setItem(HISTORY_PREF, "yes");
+  if (scenario.useHistory) page.localStorage.setItem(PREFS.useHistory, "yes");
+  for (const source of scenario.off ?? []) {
+    page.localStorage.setItem(PREFS[source], "no");
+  }
   const view = dashboard(page);
   const settled = (): Promise<void> =>
     vi.waitFor(() => {
@@ -53,6 +67,18 @@ export function scene(scenario: Scenario = {}): {
     await settled();
   };
   return { page, view, run, settled, requests: backend.requests };
+}
+
+/**
+ * Clicks the bookmark on a fake clock, with every wait at its real length, so that a test can stop in the middle of a wait.
+ * The test must go back to real timers when it ends.
+ * @param page - The page of the scene.
+ * @param now - The time that the fake clock starts at, in epoch milliseconds.
+ */
+export function startTimed(page: PageWindow, now = 0): void {
+  vi.useFakeTimers({ now });
+  page.setTimeout = (handler, ms) => setTimeout(handler, ms);
+  start(page);
 }
 
 /**
@@ -76,7 +102,7 @@ export function toAnilist(requests: FakeRequest[]): FakeRequest[] {
 /**
  * Lists what Power Crunch keeps in the page storage.
  * @param page - Its `localStorage` is shared with the site, so other keys can be present.
- * @returns The cache keys. The checkbox setting is not a cache key.
+ * @returns The cache keys. A checkbox setting is not a cache key.
  */
 export function cacheKeys(page: PageWindow): string[] {
   return Array.from({ length: page.localStorage.length }, (_, i) =>
@@ -85,7 +111,7 @@ export function cacheKeys(page: PageWindow): string[] {
 }
 
 /**
- * Lists 40 series, so that AniList needs two rounds of 30 seeds.
+ * Lists 40 series, so that AniList needs two rounds of 25 seeds.
  * The first round already names the 8 series that are left to recommend.
  * @param fixtures - The fixtures to copy.
  * @returns The fixtures with the wide watchlist.
